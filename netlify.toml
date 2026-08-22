@@ -1,0 +1,13 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Netlify defaulted to Node 24; pin to an LTS release that Next.js 14 targets.
+  NODE_VERSION = "20.11.0"
+
+# Netlify's Next.js Runtime. Required for the App Router pages and the
+# /api/* route handlers to run as serverless functions rather than being
+# treated as static files.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
