@@ -20,6 +20,7 @@ import {
   TrendingUp,
   Activity,
   Calculator,
+  CheckCircle2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -60,8 +61,8 @@ export default function LifeGenerationPanel({ lifeData, onClose, onSimulate, mod
           subtitle: "Educational demonstration",
           icon: <BookOpen className="w-5 h-5" />,
           color: "from-green-600 to-emerald-600",
-          simulateText: "Study Example",
-          simulateIcon: <Award className="w-4 h-4 mr-2" />,
+          simulateText: "Open Genome Report",
+          simulateIcon: <Microscope className="w-4 h-4 mr-2" />,
           showDetailedStats: true,
           showEducationalNotes: true,
         }
@@ -71,7 +72,7 @@ export default function LifeGenerationPanel({ lifeData, onClose, onSimulate, mod
           subtitle: "Your amazing character awaits",
           icon: <User className="w-5 h-5" />,
           color: "from-purple-600 to-fuchsia-600",
-          simulateText: "Live This Life! 🎆",
+          simulateText: "Start Simulation",
           simulateIcon: <Play className="w-4 h-4 mr-2" />,
           showDetailedStats: false,
           showGameElements: true,
@@ -113,7 +114,7 @@ export default function LifeGenerationPanel({ lifeData, onClose, onSimulate, mod
       exit={{ opacity: 0 }}
     >
       <motion.div
-        className="bg-slate-900 border border-purple-500/30 rounded-lg shadow-xl w-full max-w-4xl max-h-[95vh] flex flex-col"
+        className="bg-slate-900 border border-purple-500/30 rounded-lg shadow-xl w-full max-w-4xl h-[95dvh] max-h-[95dvh] flex flex-col"
         initial={{ scale: 0.9, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         transition={{ type: "spring", damping: 20, stiffness: 300 }}
@@ -140,9 +141,9 @@ export default function LifeGenerationPanel({ lifeData, onClose, onSimulate, mod
           </button>
         </div>
 
-        <div className="flex-1 overflow-hidden" style={{ height: "calc(95vh - 150px)" }}>
+        <div className="flex-1 min-h-0 overflow-hidden">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-            <TabsList className="mx-4 mt-4 bg-slate-800/70">
+            <TabsList className="mx-4 mt-4 bg-slate-800/70 justify-start overflow-x-auto max-w-[calc(100%-2rem)] [&>*]:shrink-0">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="traits">{mode === "scientist" ? "Genetic Profile" : "Traits"}</TabsTrigger>
               <TabsTrigger value="scores">{mode === "scientist" ? "Phenotypic Outcomes" : "Scores"}</TabsTrigger>
@@ -153,7 +154,7 @@ export default function LifeGenerationPanel({ lifeData, onClose, onSimulate, mod
             <div className="flex-1 overflow-hidden">
               <TabsContent value="overview" className="h-full m-0 overflow-hidden">
                 <ScrollArea className="h-full p-4 scrollable" type="always">
-                  <div className="space-y-6 pb-8" style={{ minHeight: "calc(100vh - 150px)" }}>
+                  <div className="space-y-6 pb-8">
                     {/* Subject Information */}
                     <Card className="bg-slate-800/50 border-slate-700">
                       <CardHeader>
@@ -1152,21 +1153,36 @@ export default function LifeGenerationPanel({ lifeData, onClose, onSimulate, mod
           </Tabs>
         </div>
 
-        <div className="p-4 border-t border-purple-500/20 flex justify-between items-center">
-          <div className="text-xs text-slate-400">
-            {mode === "scientist"
-              ? "Scientific model ready for detailed analysis and peer review"
-              : mode === "educational"
-                ? "Educational example ready for study and discussion"
-                : "Life profile generated successfully"}
+        <div className="p-4 border-t border-purple-500/20 flex flex-col sm:flex-row gap-3 sm:justify-between sm:items-center">
+          {/* Confirms the character was created and names the next step, which
+              testers found unclear when moving from creation to simulation. */}
+          <div className="flex items-start gap-2 min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
+            <div className="text-xs text-slate-300 leading-relaxed">
+              {mode === "scientist" ? (
+                <>
+                  <span className="text-white font-medium">Model created.</span> Next: open the detailed analysis.
+                </>
+              ) : mode === "educational" ? (
+                <>
+                  <span className="text-white font-medium">Example created.</span> Next: open the genome report to study
+                  this individual's DNA, variants and what makes them unique.
+                </>
+              ) : (
+                <>
+                  <span className="text-white font-medium">{lifeData.name} is ready!</span> Next: start the simulation
+                  and make choices as they live their life.
+                </>
+              )}
+            </div>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 flex-shrink-0">
             <Button variant="outline" onClick={onClose} className="bg-slate-800 border-slate-700 hover:bg-slate-700">
               Close
             </Button>
             <Button
               onClick={handleScientificAnalysis}
-              className={`bg-gradient-to-r ${modeConfig.color} hover:opacity-90`}
+              className={`bg-gradient-to-r ${modeConfig.color} hover:opacity-90 shadow-lg`}
             >
               {modeConfig.simulateIcon}
               {modeConfig.simulateText}

@@ -14,30 +14,32 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
 
   const modes = [
     {
+      // Internal id stays "scientist" so existing mode logic keeps working;
+      // only the user-facing name changes.
       id: "scientist" as const,
-      title: "Scientist Mode",
-      subtitle: "For Researchers & Professionals",
+      title: "Research Mode",
+      subtitle: "Explore detailed genetic data",
       description:
-        "Advanced genetic modeling with scientific accuracy, detailed trait interactions, and research-based outcomes. Includes peer-reviewed references and complex inheritance patterns.",
+        "Build models using real gene names, chromosome locations and effect sizes. You drag variants onto a canvas, connect them to outcomes and read the research terminology behind each one. An exploratory teaching simulation, not a validated research tool.",
       icon: <Microscope className="w-8 h-8" />,
       color: "from-blue-600 to-cyan-600",
       bgColor: "from-blue-900/40 to-cyan-900/40",
       borderColor: "border-blue-500/30",
       features: [
         "🎓 Interactive tutorial for new users",
-        "Scientific accuracy & peer-reviewed data",
-        "Complex genetic inheritance models",
-        "Detailed phenotype-genotype correlations",
-        "Research methodology explanations",
-        "Statistical probability calculations",
+        "Real gene names, rsIDs & chromosome locations",
+        "Conceptual inheritance models",
+        "Phenotype-genotype relationships explained",
+        "Research terminology explained as you go",
+        "Illustrative effect-size values",
       ],
     },
     {
       id: "fun" as const,
       title: "Fun Mode",
-      subtitle: "Entertainment & Creativity",
+      subtitle: "Build a character and play out their life",
       description:
-        "The current gamified experience with achievements, coins, and interactive life simulation. Perfect for casual exploration and entertainment.",
+        "Pick traits in plain language, connect them, then generate a character and play through their life story. You make choices at each event and watch stats change, earning coins and achievements as you go.",
       icon: <Gamepad2 className="w-8 h-8" />,
       color: "from-purple-600 to-fuchsia-600",
       bgColor: "from-purple-900/40 to-fuchsia-900/40",
@@ -53,9 +55,9 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
     {
       id: "educational" as const,
       title: "Educational Mode",
-      subtitle: "Learning & Understanding",
+      subtitle: "Learn genetics step by step",
       description:
-        "Structured learning experience with step-by-step explanations, educational content, and guided tutorials about genetics and human development.",
+        "Work through short lessons with diagrams, then test yourself with a quiz and get a score. Trait names and explanations are written for learning, and your progress is tracked across modules.",
       icon: <GraduationCap className="w-8 h-8" />,
       color: "from-green-600 to-emerald-600",
       bgColor: "from-green-900/40 to-emerald-900/40",
@@ -75,14 +77,14 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm"
     >
       <motion.div
         initial={{ scale: 0.9, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         exit={{ scale: 0.9, y: 20 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-6xl overflow-hidden rounded-2xl"
+        className="relative w-full max-w-6xl rounded-2xl overflow-hidden"
       >
         {/* Animated background */}
         <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-purple-900/50 to-slate-900">
@@ -94,22 +96,22 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
         </div>
 
         {/* Content */}
-        <div className="relative p-8">
+        <div className="relative p-4 sm:p-6 lg:p-8 max-h-[95dvh] overflow-y-auto overscroll-contain">
           {/* Header */}
-          <div className="text-center mb-8">
+          <div className="text-center mb-5 sm:mb-8">
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.2, type: "spring" }}
-              className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-purple-500/30"
+              className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-3 sm:mb-4 rounded-2xl bg-gradient-to-br from-purple-500 to-fuchsia-600 flex items-center justify-center shadow-lg shadow-purple-500/30"
             >
-              <Dna className="text-white w-8 h-8" />
+              <Dna className="text-white w-6 h-6 sm:w-8 sm:h-8" />
             </motion.div>
             <motion.h2
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
-              className="text-3xl font-bold text-center text-white mb-2"
+              className="text-2xl sm:text-3xl font-bold text-center text-white mb-2"
             >
               Choose Your Experience
             </motion.h2>
@@ -117,7 +119,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
-              className="text-lg text-center text-purple-100/80 max-w-2xl mx-auto"
+              className="text-base sm:text-lg text-center text-purple-100/80 max-w-2xl mx-auto"
             >
               Select the mode that best fits your goals and expertise level
             </motion.p>
@@ -128,7 +130,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8"
           >
             {modes.map((mode, index) => (
               <motion.div
@@ -136,8 +138,8 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.6 + index * 0.1 }}
-                className={`relative p-6 rounded-xl border ${mode.borderColor} bg-gradient-to-br ${mode.bgColor} backdrop-blur-md cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-xl ${
-                  selectedMode === mode.id ? "ring-2 ring-white/50 scale-105" : ""
+                className={`relative p-4 sm:p-6 rounded-xl border ${mode.borderColor} bg-gradient-to-br ${mode.bgColor} backdrop-blur-md cursor-pointer transition-all duration-300 lg:hover:scale-105 hover:shadow-xl ${
+                  selectedMode === mode.id ? "ring-2 ring-white/50 lg:scale-105" : ""
                 }`}
                 onClick={() => setSelectedMode(mode.id)}
               >
@@ -154,7 +156,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
 
                 {/* Icon */}
                 <div
-                  className={`w-16 h-16 rounded-xl bg-gradient-to-br ${mode.color} flex items-center justify-center mb-4 text-white shadow-lg`}
+                  className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-br ${mode.color} flex items-center justify-center mb-3 sm:mb-4 text-white shadow-lg`}
                 >
                   {mode.icon}
                 </div>
@@ -187,12 +189,12 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.9 }}
-            className="flex justify-center"
+            className="flex justify-center sticky bottom-0 -mx-4 px-4 py-3 bg-slate-900/90 backdrop-blur sm:static sm:mx-0 sm:px-0 sm:py-0 sm:bg-transparent sm:backdrop-blur-none"
           >
             <Button
               onClick={() => selectedMode && onModeSelect(selectedMode)}
               disabled={!selectedMode}
-              className={`px-8 py-6 text-lg font-medium rounded-xl shadow-lg transition-all hover:scale-105 ${
+              className={`w-full sm:w-auto px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg font-medium rounded-xl shadow-lg transition-all sm:hover:scale-105 ${
                 selectedMode
                   ? "bg-gradient-to-r from-purple-500 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-700 text-white shadow-purple-500/30 hover:shadow-purple-500/50"
                   : "bg-slate-700 text-slate-400 cursor-not-allowed"

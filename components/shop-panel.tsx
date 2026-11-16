@@ -532,10 +532,14 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
                   )}
 
                   <div className="mb-8">
-                    <div className="flex items-center gap-2 mb-3">
+                    <div className="flex items-center gap-2 mb-1">
                       <Gift className="w-5 h-5 text-purple-400" />
                       <h3 className="text-lg font-medium text-white">Available Traits</h3>
                     </div>
+                    <p className="text-sm text-slate-400 mb-3">
+                      Trait packs add new nodes to your sidebar. Once bought, use the arrow button to drop them on your
+                      canvas.
+                    </p>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {shopItems
                         .filter((item) => item.category === "traits" && !purchasedItems.includes(item.id))
@@ -552,9 +556,26 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
                                 </div>
                                 <h3 className="text-md font-medium text-white">{item.name}</h3>
                               </div>
-                              <div className="flex items-center gap-1 px-2 py-0.5 bg-black/40 rounded-full">
-                                <Coins className="w-3.5 h-3.5 text-yellow-400" />
-                                <span className="text-xs font-medium text-white">{item.cost}</span>
+                              {/* Cost chip is tinted by whether you can afford it */}
+                              <div
+                                className={`flex items-center gap-1 px-2 py-0.5 rounded-full border ${
+                                  item.premium || coins >= item.cost
+                                    ? "bg-black/40 border-yellow-500/40"
+                                    : "bg-black/40 border-slate-600"
+                                }`}
+                              >
+                                <Coins
+                                  className={`w-3.5 h-3.5 ${
+                                    item.premium || coins >= item.cost ? "text-yellow-400" : "text-slate-500"
+                                  }`}
+                                />
+                                <span
+                                  className={`text-xs font-medium ${
+                                    item.premium || coins >= item.cost ? "text-white" : "text-slate-400"
+                                  }`}
+                                >
+                                  {item.cost}
+                                </span>
                               </div>
                             </div>
                             <p className="text-sm text-slate-300 mb-3">{item.description}</p>
@@ -580,10 +601,10 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
                                   <CreditCard className="w-4 h-4 mr-1" /> Premium
                                 </>
                               ) : coins >= item.cost ? (
-                                "Purchase"
+                                <>Buy for {item.cost} coins</>
                               ) : (
                                 <>
-                                  <Lock className="w-4 h-4 mr-1" /> Insufficient Coins
+                                  <Lock className="w-4 h-4 mr-1" /> Need {item.cost - coins} more coins
                                 </>
                               )}
                             </Button>

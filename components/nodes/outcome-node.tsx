@@ -183,7 +183,7 @@ export default function OutcomeNode({ data, isConnectable }: NodeProps) {
         isHighlighted
           ? "bg-gradient-to-br from-rose-900 to-fuchsia-900 border border-fuchsia-400/70"
           : "bg-gradient-to-br from-rose-950 to-rose-900 border border-rose-500/70"
-      } shadow-lg min-w-[200px] hover:shadow-rose-500/20 hover:border-rose-400/80 transition-all`}
+      } shadow-lg w-[260px] hover:shadow-rose-500/20 hover:border-rose-400/80 transition-all`}
       whileHover={{ y: -2, boxShadow: "0 10px 25px -5px rgba(244, 63, 94, 0.3)" }}
     >
       <div className="flex items-center gap-2 mb-2">

@@ -8,14 +8,83 @@ export interface LearningModule {
   content: LessonContent[]
   quiz: QuizQuestion[]
   prerequisites?: string[]
+  /** Revision cards seeded into the Flashcards tab for this module. */
+  flashcards?: Flashcard[]
+}
+
+/** Keys of the SVG illustrations in components/educational/dna-diagrams.tsx */
+export type DiagramName =
+  | "dna-double-helix"
+  | "base-pairing"
+  | "nucleotide"
+  | "central-dogma"
+  | "chromosome-packaging"
+  | "genome-scale"
+  | "codons"
+
+export interface LessonLink {
+  label: string
+  url: string
+  publisher: string
+}
+
+export interface LessonStat {
+  value: string
+  label: string
+  detail?: string
+}
+
+/** An inline comprehension check. Gives instant feedback and is never scored. */
+export interface LessonCheckpoint {
+  question: string
+  options: string[]
+  correctAnswer: number
+  explanation: string
+}
+
+export interface Flashcard {
+  id: string
+  front: string
+  back: string
+  /** Set when the learner wrote the card themselves. */
+  custom?: boolean
+  moduleId?: string
 }
 
 export interface LessonContent {
-  type: "text" | "example" | "visual" | "interactive" | "tip" | "warning"
+  type:
+    | "text"
+    | "example"
+    | "visual"
+    | "interactive"
+    | "tip"
+    | "warning"
+    // Richer teaching blocks
+    | "objectives"
+    | "data"
+    | "sources"
+    | "checkpoint"
+    | "analogy"
+    | "misconception"
   title?: string
   content: string
   visual?: string
   points?: string[]
+  /** Optional key of an SVG diagram to render alongside the text. */
+  diagram?: DiagramName
+  /** Optional short summary shown beneath the lesson block. */
+  keyTakeaway?: string
+  /** type: "objectives" */
+  objectives?: string[]
+  /** type: "data" */
+  stats?: LessonStat[]
+  /** type: "sources" */
+  links?: LessonLink[]
+  /** type: "checkpoint" */
+  checkpoint?: LessonCheckpoint
+  /** type: "misconception" */
+  myth?: string
+  reality?: string
 }
 
 export interface QuizQuestion {
@@ -43,77 +112,238 @@ export const learningModules: LearningModule[] = [
     category: "genetics",
     content: [
       {
+        type: "objectives",
+        title: "What you will learn",
+        content:
+          "This lesson takes about 15 minutes. Work through it in order, answer the quick checks as you go, then take the quiz. You need 70% to unlock the next module.",
+        objectives: [
+          "Describe what DNA is, where it sits in the cell, and what it is physically made of.",
+          "Explain complementary base pairing and use it to write the partner of any DNA strand.",
+          "Explain how roughly two metres of DNA is packaged into a nucleus six micrometres across.",
+          "Trace the central dogma from DNA to RNA to protein, and read a codon.",
+          "Explain why humans are more than 99.9% genetically identical yet still unique.",
+        ],
+      },
+      {
         type: "text",
         title: "What is DNA?",
         content:
-          "DNA (Deoxyribonucleic Acid) is a molecule that carries the genetic instructions for life. Think of it as a recipe book that tells your body how to build and maintain itself. Every cell in your body contains a complete copy of your DNA - that's about 3 billion base pairs of information!",
+          "DNA stands for deoxyribonucleic acid. It is the molecule that stores the biological instructions making each species, and each individual, what they are. In organisms like us, called eukaryotes, almost all of it sits inside the nucleus of the cell. A small separate loop also lives inside mitochondria, the structures that generate the cell's energy, and that mitochondrial DNA is inherited only from your mother.\n\nAlmost every one of your roughly 30 trillion cells carries a complete copy of the same instruction set. A skin cell and a liver cell contain identical DNA. What makes them different is not the information they hold, but which parts of it they read.",
       },
       {
-        type: "text",
-        title: "The Discovery of DNA",
-        content:
-          "In 1953, James Watson and Francis Crick, along with Rosalind Franklin's crucial X-ray crystallography work, discovered DNA's double helix structure. This discovery revolutionized biology and medicine, earning Watson and Crick the Nobel Prize. Understanding DNA structure was the key to unlocking how genetic information is stored, copied, and passed on.",
+        type: "data",
+        title: "The human genome by the numbers",
+        content: "Keep these figures in mind. The quiz will expect them, and they appear again in later modules.",
+        stats: [
+          { value: "~3 billion", label: "base pairs", detail: "In one complete set of human DNA" },
+          { value: "~20,000", label: "protein-coding genes", detail: "Fewer than scientists first predicted" },
+          { value: "46", label: "chromosomes", detail: "23 pairs: one set from each parent" },
+          { value: "~2 m", label: "of DNA per cell", detail: "Packed into a nucleus about 6 micrometres wide" },
+          { value: "~1%", label: "of the genome codes protein", detail: "The rest largely regulates that 1%" },
+          { value: ">99.9%", label: "identical between any two people", detail: "The remaining fraction makes you unique" },
+        ],
       },
       {
         type: "example",
-        title: "DNA Structure - The Building Blocks",
-        content: "DNA is made up of four building blocks called nucleotides. These are like letters in the alphabet of life:",
+        title: "The building block: one nucleotide",
+        content:
+          "DNA is a long chain built from repeating units called nucleotides. Every nucleotide has exactly three parts, and only one of them varies:",
         points: [
-          "Adenine (A) - A purine base, always pairs with Thymine through 2 hydrogen bonds",
-          "Thymine (T) - A pyrimidine base, always pairs with Adenine",
-          "Guanine (G) - A purine base, always pairs with Cytosine through 3 hydrogen bonds",
-          "Cytosine (C) - A pyrimidine base, always pairs with Guanine",
-          "This complementary base pairing is called Chargaff's Rule",
+          "A phosphate group, which links one nucleotide to the next.",
+          "A sugar called deoxyribose, the 'deoxyribo' in deoxyribonucleic acid.",
+          "A nitrogenous base, which is one of four options: A, T, G or C.",
+          "The phosphate and sugar are identical in every nucleotide, so they carry no information.",
+          "The base is the only part that changes, which means the base sequence is the message.",
         ],
+        diagram: "nucleotide",
+      },
+      {
+        type: "example",
+        title: "The four bases and how they pair",
+        content:
+          "The four bases do not pair randomly. A purine always pairs with a pyrimidine, and the pairing is fixed. This is known as complementary base pairing, and the observation behind it is called Chargaff's rule.",
+        points: [
+          "Adenine (A), a purine, always pairs with Thymine (T) through 2 hydrogen bonds.",
+          "Guanine (G), a purine, always pairs with Cytosine (C) through 3 hydrogen bonds.",
+          "Because G-C pairs share three bonds rather than two, G-C rich DNA is harder to pull apart.",
+          "Pairing is why the amount of A in any genome equals the amount of T, and G equals C.",
+          "Fixed pairing means either strand contains enough information to rebuild the other.",
+        ],
+        diagram: "base-pairing",
       },
       {
         type: "visual",
+        title: "The double helix",
         content:
-          "Imagine DNA as a twisted ladder (double helix). The sides are made of sugar (deoxyribose) and phosphate molecules, while the rungs are pairs of nucleotides. The ladder twists about once every 10 base pairs, creating the iconic spiral shape.",
+          "Picture a ladder that has been twisted. The two uprights are sugar-phosphate backbones, and each rung is one base pair held together by hydrogen bonds. The ladder completes a full turn roughly every 10 base pairs.\n\nThe two strands run in opposite directions, which biologists call antiparallel. That detail matters later: the enzymes that copy DNA can only work in one direction, which is why replication is more complicated than it first appears.",
+        diagram: "dna-double-helix",
+        keyTakeaway:
+          "The structure explains the function. Two complementary strands mean the molecule carries a built-in backup of its own information.",
+      },
+      {
+        type: "checkpoint",
+        content: "Check you can apply base pairing before moving on.",
+        checkpoint: {
+          question: "One strand of DNA reads G-A-T-T-C. What does the complementary strand read?",
+          options: ["C-T-A-A-G", "G-A-T-T-C", "C-U-A-A-G", "A-G-C-C-T"],
+          correctAnswer: 0,
+          explanation:
+            "Swap each base for its partner: G pairs with C, A with T, T with A, T with A, C with G. That gives C-T-A-A-G. Option 3 is a trap: uracil (U) belongs to RNA, never DNA.",
+        },
       },
       {
         type: "text",
-        title: "How DNA Stores Information",
+        title: "How we found out",
         content:
-          "The sequence of nucleotides encodes genetic information. Just like letters form words and sentences, nucleotide sequences spell out genetic instructions. A sequence like ATCGGATC contains different information than GCTAGCTA. This sequence determines which proteins your cells make, and proteins do almost everything in your body!",
-      },
-      {
-        type: "interactive",
-        content:
-          "Try it yourself! If one strand of DNA reads: ATCG, the complementary strand must read: TAGC\nThis is how DNA replicates - each strand serves as a template for making a new strand.",
-      },
-      {
-        type: "tip",
-        content: "The order of these nucleotides (like ATCGGATC) is what makes you unique! If we printed your entire genome, it would fill 200 phone books with 1,000 pages each!",
+          "Swiss biochemist Friedrich Miescher first isolated DNA in 1869, but for decades almost nobody believed such a simple molecule could carry life's instructions. Most scientists backed proteins instead, because proteins were visibly more varied.\n\nThe structure was finally solved in 1953. Rosalind Franklin and Maurice Wilkins produced X-ray diffraction images at King's College London, the most famous being Photo 51, whose cross-shaped pattern is the signature of a helix. James Watson and Francis Crick used that data to build the double helix model at Cambridge. Watson, Crick and Wilkins shared the 1962 Nobel Prize; Franklin had died in 1958 and the prize is not awarded posthumously. Her contribution was underplayed for decades and is now recognised as essential.",
       },
       {
         type: "text",
-        title: "Genes and Chromosomes",
+        title: "Packing two metres into a nucleus",
         content:
-          "Genes are specific sections of DNA that contain instructions for making proteins. Humans have about 20,000-25,000 genes organized into 23 pairs of chromosomes (46 total). You inherit one set of 23 chromosomes from your mother and one from your father. The largest chromosome (chromosome 1) has about 2,800 genes, while the smallest (chromosome 21) has about 200-300 genes.",
+          "Stretched end to end, the DNA in a single cell measures about two metres. The nucleus it has to fit inside is around six micrometres across. Scaled up, that is like stuffing 40 kilometres of thread into a tennis ball, in a way that still lets you find any specific centimetre on demand.\n\nThe solution is winding. DNA coils around clusters of proteins called histones to form nucleosomes, which look like beads on a string. Those beads coil into a fibre, the fibre loops and folds into chromatin, and when a cell is about to divide chromatin condenses further into the X-shaped chromosomes you see in textbooks. Chromosomes only look like that during cell division. The rest of the time DNA is far more loosely arranged, which is what lets genes be read.",
+        diagram: "chromosome-packaging",
+      },
+      {
+        type: "text",
+        title: "Genes are a small part of the genome",
+        content:
+          "A gene is a stretch of DNA containing the instructions for one product, usually a protein. Human genes vary enormously in size, from around 1,000 bases to over a million.\n\nHere is the part that surprises most people: protein-coding genes make up only about 1% of the genome. The other 99% was once dismissed as junk DNA. We now know much of it is regulatory. It decides when a gene switches on, in which tissue, and how much product gets made. That regulation is a large part of why you have a liver and a brain rather than an undifferentiated lump of cells, despite every cell carrying identical genes.",
+        diagram: "genome-scale",
+      },
+      {
+        type: "analogy",
+        content:
+          "Think of your genome as a library rather than a single book. Chromosomes are the shelves, genes are individual recipes, and bases are the letters. Every cell owns the complete library. A liver cell and a neuron differ because they read different recipes, not because they own different books. The 99% non-coding DNA is the librarian deciding which recipes get opened, when, and how many copies to print.",
+      },
+      {
+        type: "text",
+        title: "From DNA to protein: the central dogma",
+        content:
+          "DNA is the master copy and it does not leave the nucleus. To actually use a gene, the cell makes a temporary working copy.\n\nFirst comes transcription: an enzyme reads one strand of the gene and builds a matching strand of messenger RNA. RNA differs from DNA in three ways: it uses the sugar ribose, it is usually single-stranded, and it carries uracil (U) wherever DNA would carry thymine (T).\n\nThen comes translation: the mRNA travels out to a ribosome, which reads it and assembles a chain of amino acids. That chain folds into a three-dimensional shape, and the shape determines what the protein can do. This one-way flow, DNA to RNA to protein, is called the central dogma of molecular biology.",
+        diagram: "central-dogma",
       },
       {
         type: "example",
-        title: "From DNA to Protein",
-        content: "Here's how DNA becomes a functioning protein:",
+        title: "Reading the genetic code",
+        content:
+          "The ribosome reads mRNA three bases at a time. Each three-base group is a codon, and each codon specifies one amino acid out of the 20 used to build proteins.",
         points: [
-          "1. Transcription: DNA is copied into RNA (messenger RNA or mRNA)",
-          "2. RNA Processing: The mRNA is edited and prepared for translation",
-          "3. Translation: Ribosomes read the mRNA and build a protein",
-          "4. Protein Folding: The protein folds into its functional 3D shape",
-          "This process is called the Central Dogma: DNA → RNA → Protein",
+          "There are 64 possible codons but only 20 amino acids, so most amino acids have several codons.",
+          "AUG is the start codon and also codes for methionine.",
+          "Three codons (UAA, UAG, UGA) are stop signals and end the protein chain.",
+          "The code is nearly universal: bacteria, plants and humans read the same codons the same way.",
+          "That shared code is strong evidence that all life descends from a common ancestor.",
         ],
+        diagram: "codons",
+      },
+      {
+        type: "checkpoint",
+        content: "A quick check on the central dogma.",
+        checkpoint: {
+          question: "A gene's DNA contains the base T. What appears in the matching position of the mRNA copy?",
+          options: ["T, unchanged", "A", "U", "G"],
+          correctAnswer: 1,
+          explanation:
+            "Transcription follows base pairing, so DNA's T pairs with A in the new RNA strand. Uracil is the right answer to a different question: U replaces T in RNA wherever DNA would have had T, which happens opposite an A in the DNA template.",
+        },
       },
       {
         type: "text",
-        title: "DNA Packaging",
+        title: "Why you are unique",
         content:
-          "Your DNA is incredibly long - if stretched out, it would be about 2 meters long! To fit in a cell nucleus that's only 6 micrometers across, DNA wraps around proteins called histones, forming nucleosomes. These coil and fold further into chromatin, which condenses into the X-shaped chromosomes you see in textbooks.",
+          "Compare any two unrelated people and more than 99.9% of their DNA sequence is identical. Everything that distinguishes people genetically sits in the remaining sliver, which still amounts to roughly 1.4 million differences spread across the genome.\n\nMost of those differences are single-base changes called single nucleotide polymorphisms, or SNPs, pronounced snips. On average a human gene carries one to three bases that differ from person to person. A SNP can change the shape of a protein, or leave the protein alone and instead change how much of it is made, when, or in which tissue.\n\nThis is why almost no trait has a single gene behind it. Height, for example, is influenced by thousands of variants, each contributing a tiny amount, plus nutrition and health during childhood. When you build a model on the GenomeCraft canvas, that is the idea you are exploring.",
+      },
+      {
+        type: "checkpoint",
+        content: "Last check before the misconceptions.",
+        checkpoint: {
+          question: "Two unrelated people share more than 99.9% of their DNA sequence. What does that tell you?",
+          options: [
+            "Genetics has almost no influence on human differences",
+            "Very small sequence differences can still have large effects",
+            "The two people must be closely related",
+            "Humans have unusually little genetic variation compared to other species",
+          ],
+          correctAnswer: 1,
+          explanation:
+            "A tiny percentage of 3 billion bases is still roughly 1.4 million differences. Scale matters: a single base change in the wrong place can alter a protein completely, which is how conditions like sickle cell anaemia arise.",
+        },
+      },
+      {
+        type: "misconception",
+        title: "Clearing up two common mistakes",
+        content: "These two trip up most students. Read them carefully.",
+        myth: "Each gene controls one trait, so there is a gene 'for' intelligence, height or musical ability.",
+        reality:
+          "Almost all human traits are polygenic, shaped by many genes each contributing a small effect, together with environment. Single-gene traits exist but they are the exception, not the rule.",
+      },
+      {
+        type: "misconception",
+        content: "And one about what cells actually contain.",
+        myth: "Different cell types contain different DNA, which is why a muscle cell differs from a nerve cell.",
+        reality:
+          "Nearly every cell carries the identical genome. Cell types differ because of gene expression: which genes are switched on, and how strongly. Mature red blood cells are the odd exception, since they eject their nucleus entirely.",
       },
       {
         type: "warning",
         content:
-          "DNA damage occurs constantly from UV radiation, chemicals, and normal cellular processes. Fortunately, your cells have repair mechanisms that fix most damage. When these fail, mutations can occur, potentially leading to cancer or genetic diseases.",
+          "Your DNA is damaged constantly by ultraviolet light, chemicals and ordinary errors during copying. Cells run several repair systems that catch the overwhelming majority of it. When repair fails, the change becomes a permanent mutation. Most mutations are harmless, some are useful and supply the raw material for evolution, and a few disrupt an important gene. Cancer generally results from an accumulation of mutations in the genes that control cell division, not from one single event.",
+      },
+      {
+        type: "text",
+        title: "Why this matters outside the classroom",
+        content:
+          "Sequencing the first human genome took 13 years and cost roughly three billion dollars. Today a genome can be sequenced in about a day for a small fraction of that, and the consequences are already visible in everyday medicine.\n\nPharmacogenomics uses a patient's variants to pick the drug and dose most likely to work for them. Newborn screening catches treatable genetic conditions within days of birth. The COVID-19 mRNA vaccines are the central dogma turned into a tool: they deliver a synthetic mRNA instruction, your ribosomes translate it into a viral protein, and your immune system learns to recognise it. Understanding transcription and translation is what makes that design make sense.",
+      },
+      {
+        type: "sources",
+        title: "Go deeper",
+        content:
+          "These are the sources behind this lesson, all free and suitable for classroom use. Open them in a new tab for diagrams, animations and further reading.",
+        links: [
+          {
+            label: "Deoxyribonucleic Acid (DNA) Fact Sheet",
+            url: "https://www.genome.gov/about-genomics/fact-sheets/Deoxyribonucleic-Acid-Fact-Sheet",
+            publisher: "National Human Genome Research Institute",
+          },
+          {
+            label: "Ribonucleic Acid (RNA) Fact Sheet",
+            url: "https://www.genome.gov/about-genomics/fact-sheets/Ribonucleic-Acid-Fact-Sheet",
+            publisher: "National Human Genome Research Institute",
+          },
+          {
+            label: "Chromosomes Fact Sheet",
+            url: "https://www.genome.gov/about-genomics/fact-sheets/Chromosomes-Fact-Sheet",
+            publisher: "National Human Genome Research Institute",
+          },
+          {
+            label: "Talking Glossary of Genomic Terms, with audio and 3D animations",
+            url: "https://www.genome.gov/genetics-glossary",
+            publisher: "National Human Genome Research Institute",
+          },
+          {
+            label: "What are DNA and Genes? Interactive basics tour",
+            url: "https://learn.genetics.utah.edu/content/basics/dna/",
+            publisher: "Genetic Science Learning Center, University of Utah",
+          },
+          {
+            label: "PDB-101: explore real 3D molecular structures",
+            url: "https://pdb101.rcsb.org/",
+            publisher: "RCSB Protein Data Bank",
+          },
+          {
+            label: "Free classroom films and activities on DNA and genetics",
+            url: "https://www.biointeractive.org/",
+            publisher: "HHMI BioInteractive",
+          },
+        ],
+      },
+      {
+        type: "tip",
+        title: "Before you take the quiz",
+        content:
+          "Make sure you can do these five things from memory: say what the three parts of a nucleotide are; write the complementary strand for any sequence; explain why DNA has to be packaged; state the order DNA to RNA to protein and what happens at each arrow; and explain how people can be 99.9% identical and still unique. If any of those feel shaky, use Previous to go back, or open the Flashcards tab to drill them.",
       },
     ],
     quiz: [
@@ -165,6 +395,64 @@ export const learningModules: LearningModule[] = [
         options: ["Adenine", "Thymine", "Uracil", "Cytosine"],
         correctAnswer: 2,
         explanation: "Uracil (U) is found in RNA instead of Thymine (T). In RNA, Uracil pairs with Adenine.",
+      },
+    ],
+    flashcards: [
+      { id: "dna-fc-1", front: "What does DNA stand for?", back: "Deoxyribonucleic acid." },
+      {
+        id: "dna-fc-2",
+        front: "What are the three parts of a nucleotide?",
+        back: "A phosphate group, a deoxyribose sugar, and one nitrogenous base (A, T, G or C). Only the base varies, so the base sequence carries the information.",
+      },
+      {
+        id: "dna-fc-3",
+        front: "Which bases pair together, and with how many hydrogen bonds?",
+        back: "A pairs with T using 2 hydrogen bonds. G pairs with C using 3. This is complementary base pairing, described by Chargaff's rule.",
+      },
+      {
+        id: "dna-fc-4",
+        front: "How many base pairs and genes are in the human genome?",
+        back: "About 3 billion base pairs and roughly 20,000 protein-coding genes, arranged on 23 pairs of chromosomes (46 total).",
+      },
+      {
+        id: "dna-fc-5",
+        front: "What fraction of the genome codes for protein?",
+        back: "About 1%. The other ~99% is largely regulatory: it controls when, where and how much of each protein is made.",
+      },
+      {
+        id: "dna-fc-6",
+        front: "How does ~2 m of DNA fit inside a 6 micrometre nucleus?",
+        back: "DNA winds around histone proteins to form nucleosomes (beads on a string), which coil into a fibre, then fold into chromatin, and condense into chromosomes during cell division.",
+      },
+      {
+        id: "dna-fc-7",
+        front: "State the central dogma.",
+        back: "DNA → RNA → protein. Transcription copies a gene into mRNA; translation reads the mRNA at a ribosome to build a chain of amino acids.",
+      },
+      {
+        id: "dna-fc-8",
+        front: "Name three differences between DNA and RNA.",
+        back: "RNA uses ribose instead of deoxyribose, carries uracil (U) instead of thymine (T), and is usually single-stranded.",
+      },
+      {
+        id: "dna-fc-9",
+        front: "What is a codon?",
+        back: "A group of three mRNA bases that specifies one amino acid. AUG is the start codon; UAA, UAG and UGA are stop codons. 64 codons encode 20 amino acids.",
+      },
+      {
+        id: "dna-fc-10",
+        front: "If two people share >99.9% of their DNA, why are they different?",
+        back: "That remaining fraction is still about 1.4 million differences, mostly single nucleotide polymorphisms (SNPs). A single base change can alter a protein's shape or how much of it is produced.",
+      },
+      {
+        id: "dna-fc-11",
+        front: "Why do a liver cell and a nerve cell differ if their DNA is identical?",
+        back: "Because of gene expression. Both carry the same genome but switch on different genes. (Mature red blood cells are the exception — they eject their nucleus.)",
+      },
+      {
+        id: "dna-fc-12",
+        front: "Who contributed to discovering the double helix, and when?",
+        back: "1953. Rosalind Franklin and Maurice Wilkins produced the X-ray diffraction data (Photo 51); Watson and Crick built the model. Miescher first isolated DNA back in 1869.",
       },
     ],
   },

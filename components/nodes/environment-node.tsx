@@ -34,17 +34,21 @@ export default function EnvironmentNode({ data, isConnectable }: NodeProps) {
       initial={isNew ? { scale: 0.8, opacity: 0 } : false}
       animate={isNew ? { scale: 1, opacity: 1 } : false}
       transition={{ type: "spring", stiffness: 500, damping: 30 }}
-      className="p-3 rounded-lg bg-gradient-to-br from-green-950 to-green-900 border border-green-500/70 shadow-lg min-w-[200px] hover:shadow-green-500/20 hover:border-green-400/80 transition-all"
+      className="p-3 rounded-lg bg-gradient-to-br from-green-950 to-green-900 border border-green-500/70 shadow-lg w-[260px] hover:shadow-green-500/20 hover:border-green-400/80 transition-all"
       whileHover={{ y: -2, boxShadow: "0 10px 25px -5px rgba(16, 185, 129, 0.3)" }}
     >
       <div className="flex items-center gap-2 mb-2">
-        <div className="w-6 h-6 rounded-full bg-green-900 flex items-center justify-center">
+        <div className="w-6 h-6 rounded-full bg-green-900 flex items-center justify-center flex-shrink-0">
           <Globe className="w-4 h-4 text-green-400" />
         </div>
-        <div className="text-sm font-medium text-green-100">{data.label}</div>
+        <div className="text-sm font-medium text-green-100 leading-snug">{data.label}</div>
       </div>
 
-      {data.description && <p className="text-xs text-green-300/80 mb-3">{data.description}</p>}
+      {data.description && (
+        <p className="text-xs text-green-300/80 mb-3 line-clamp-3 leading-relaxed" title={data.description}>
+          {data.description}
+        </p>
+      )}
 
       <div className="space-y-2">
         {data.type === "toggle" ? (

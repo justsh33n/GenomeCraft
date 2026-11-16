@@ -108,27 +108,39 @@ export default function NodeSidebar({ onClose, onAddNode }: NodeSidebarProps) {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-          <TabsList className="grid w-full grid-cols-4 bg-slate-800/50 m-4 mb-0">
+          <span className="hidden sm:inline">…</span>
+          <TabsList className="grid w-full grid-cols-4 mx-4 bg-slate-800/50 m-4 mb-0">
+          <span className="hidden sm:inline">…</span>
             <TabsTrigger value="genetic" className="flex items-center gap-2">
+              <span className="hidden sm:inline">…</span>
               <Dna className="w-4 h-4" />
               Genetic
             </TabsTrigger>
+            <span className="hidden sm:inline">…</span>
             <TabsTrigger value="environment" className="flex items-center gap-2">
+              <span className="hidden sm:inline">…</span>
               <TreePine className="w-4 h-4" />
               Environment
             </TabsTrigger>
+            <span className="hidden sm:inline">…</span>
             <TabsTrigger value="psychological" className="flex items-center gap-2">
+              <span className="hidden sm:inline">…</span>
               <Brain className="w-4 h-4" />
               Psychology
             </TabsTrigger>
+            <span className="hidden sm:inline">…</span>
             <TabsTrigger value="outcome" className="flex items-center gap-2">
+              <span className="hidden sm:inline">…</span>
               <Target className="w-4 h-4" />
               Outcome
             </TabsTrigger>
+            <span className="hidden sm:inline">…</span>
           </TabsList>
+          <span className="hidden sm:inline">…</span>
 
           <div className="flex-1 overflow-y-auto p-4">
             <TabsContent value="genetic" className="space-y-3 mt-0">
+              <span className="hidden sm:inline">…</span>
               {geneticTraits.map((trait) => (
                 <div
                   key={trait.id}
@@ -149,8 +161,10 @@ export default function NodeSidebar({ onClose, onAddNode }: NodeSidebarProps) {
                 </div>
               ))}
             </TabsContent>
+            <span className="hidden sm:inline">…</span>
 
             <TabsContent value="environment" className="space-y-3 mt-0">
+              <span className="hidden sm:inline">…</span>
               {environmentalFactors.map((factor) => (
                 <div
                   key={factor.id}
@@ -173,8 +187,10 @@ export default function NodeSidebar({ onClose, onAddNode }: NodeSidebarProps) {
                 </div>
               ))}
             </TabsContent>
+            <span className="hidden sm:inline">…</span>
 
             <TabsContent value="psychological" className="space-y-3 mt-0">
+              <span className="hidden sm:inline">…</span>
               {psychologicalTraits.map((trait) => (
                 <div
                   key={trait.id}
@@ -197,8 +213,10 @@ export default function NodeSidebar({ onClose, onAddNode }: NodeSidebarProps) {
                 </div>
               ))}
             </TabsContent>
+            <span className="hidden sm:inline">…</span>
 
             <TabsContent value="outcome" className="space-y-3 mt-0">
+              <span className="hidden sm:inline">…</span>
               <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700 hover:bg-slate-800 transition-colors">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="text-white font-medium">Career Outcome</h3>

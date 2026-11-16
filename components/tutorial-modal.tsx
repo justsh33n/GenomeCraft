@@ -56,19 +56,21 @@ const tutorialSteps: TutorialStep[] = [
   },
   {
     id: "drag-drop",
-    title: "Drag & Drop Magic ✨",
-    description: "Simply drag any node from the sidebar onto the main canvas! Try dragging a genetic trait like 'Brain Power' to get started.",
+    title: "Add Your First Node ✨",
+    description:
+      "On a computer, drag any node from the sidebar onto the canvas. On a phone or tablet, just tap a node and it drops straight onto the canvas for you.",
     icon: <MousePointer2 className="w-6 h-6" />,
     target: "[data-tutorial='canvas']",
     position: "left",
-    action: "Drag a node from the sidebar to the canvas",
+    action: "Drag (or tap) a node from the sidebar",
   },
   {
     id: "connections",
     title: "Connect the Dots 🔗",
-    description: "Connect nodes by dragging from one node's edge to another! These connections show how traits influence each other in your creation.",
+    description:
+      "Every node has small round handles on its edges. Press one handle and drag to a handle on another node to link them. The link shows that one factor influences the other. A node cannot connect to itself.",
     icon: <Target className="w-6 h-6" />,
-    action: "Try connecting two nodes together",
+    action: "Drag from one node's handle to another node",
   },
   {
     id: "generate-life",
@@ -117,12 +119,74 @@ const tutorialSteps: TutorialStep[] = [
   },
 ]
 
+// Educational mode reuses the same tutorial engine with its own, shorter
+// step set focused on learning rather than on coins and the shop.
+const educationalTutorialSteps: TutorialStep[] = [
+  {
+    id: "edu-welcome",
+    title: "Welcome to the Learning Lab 🎓",
+    description:
+      "This mode teaches genetics in two ways: structured lessons with diagrams and quizzes, plus a hands-on canvas where you can build and explore trait relationships.",
+    icon: <Dna className="w-6 h-6" />,
+  },
+  {
+    id: "edu-modules",
+    title: "Start With the Lessons 📘",
+    description:
+      "Open Learning Modules for step-by-step lessons. Each one ends with a quiz, and you need 70% to complete the module. Your scores and progress are saved automatically.",
+    icon: <Lightbulb className="w-6 h-6" />,
+    target: "[data-tutorial='learning-modules']",
+    position: "bottom",
+  },
+  {
+    id: "edu-nodes",
+    title: "Explore the Building Blocks 🧬",
+    description:
+      "The sidebar has three categories: Genetic variants, Environmental factors and Neurological traits. In this mode each one is explained in learning-focused language rather than research shorthand.",
+    icon: <Dna className="w-6 h-6" />,
+    target: "[data-tutorial='sidebar']",
+    position: "right",
+  },
+  {
+    id: "edu-canvas",
+    title: "Build on the Canvas ✨",
+    description:
+      "Drag a node onto the canvas to study it, or simply tap it on a touch screen. Then drag between the small round handles on two nodes to show how one factor influences another.",
+    icon: <MousePointer2 className="w-6 h-6" />,
+    target: "[data-tutorial='canvas']",
+    position: "left",
+    action: "Add two nodes and connect them",
+  },
+  {
+    id: "edu-generate",
+    title: "Create a Learning Example 🌟",
+    description:
+      "Once you have a few nodes, generate a worked example to see how the factors you chose combine into an outcome. It is a teaching illustration, not a prediction.",
+    icon: <Sparkles className="w-6 h-6" />,
+    target: "[data-tutorial='generate-button']",
+    position: "top",
+  },
+  {
+    id: "edu-complete",
+    title: "You're Ready to Learn! 🎉",
+    description:
+      "You can reopen this guide any time with the Tutorial button in the header. Start with 'DNA Basics: The Blueprint of Life' if you are new to genetics.",
+    icon: <CheckCircle2 className="w-6 h-6" />,
+  },
+]
+
+const stepsByMode: Record<TutorialModalProps["mode"], TutorialStep[]> = {
+  fun: tutorialSteps,
+  educational: educationalTutorialSteps,
+  scientist: [],
+}
+
 export default function TutorialModal({ isOpen, onClose, onComplete, mode }: TutorialModalProps) {
   const [currentStep, setCurrentStep] = useState(0)
   const [isAnimating, setIsAnimating] = useState(false)
-  
-  // Only show tutorial for fun mode
-  const steps = mode === "fun" ? tutorialSteps : []
+
+  // Scientist mode has its own dedicated research tutorial component.
+  const steps = stepsByMode[mode] ?? []
   
   useEffect(() => {
     if (isOpen && currentStep === 0) {
@@ -136,24 +200,32 @@ export default function TutorialModal({ isOpen, onClose, onComplete, mode }: Tut
   }, [isOpen, currentStep])
 
   const addTutorialMarkers = () => {
-    // Add data-tutorial attributes to elements for highlighting
+    // Add data-tutorial attributes to elements that don't already declare one
+    // in JSX. Marked with data-tutorial-temp so cleanup only removes ours.
     const elements = [
       { selector: '.react-flow__panel.react-flow__controls', attr: 'canvas' },
       { selector: '[data-testid="rf__wrapper"]', attr: 'canvas' },
-      // These will be added by the parent component
+      // Remaining anchors are declared directly by the parent component
     ]
-    
+
     elements.forEach(({ selector, attr }) => {
       const element = document.querySelector(selector)
-      if (element) {
+      if (element && !element.hasAttribute('data-tutorial')) {
         element.setAttribute('data-tutorial', attr)
+        element.setAttribute('data-tutorial-temp', 'true')
       }
     })
   }
 
   const removeTutorialMarkers = () => {
-    const elements = document.querySelectorAll('[data-tutorial]')
-    elements.forEach(el => el.removeAttribute('data-tutorial'))
+    // Only strip markers this component added. Previously this removed every
+    // data-tutorial attribute on the page, including the ones rendered by the
+    // parent, which left the tutorial with no highlight targets on replay.
+    const elements = document.querySelectorAll('[data-tutorial-temp="true"]')
+    elements.forEach((el) => {
+      el.removeAttribute('data-tutorial')
+      el.removeAttribute('data-tutorial-temp')
+    })
   }
 
   const handleNext = () => {
@@ -187,7 +259,7 @@ export default function TutorialModal({ isOpen, onClose, onComplete, mode }: Tut
   const currentStepData = steps[currentStep]
   const progress = ((currentStep + 1) / steps.length) * 100
 
-  if (!isOpen || mode !== "fun" || steps.length === 0) {
+  if (!isOpen || steps.length === 0 || !currentStepData) {
     return null
   }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
   X,
@@ -24,6 +24,7 @@ import {
   Zap,
   Clock,
   ArrowRight,
+  Layers,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,6 +45,18 @@ import {
   type EducationalProgress,
 } from "@/lib/educational-content"
 import { useToast } from "@/hooks/use-toast"
+import { LessonDiagram } from "@/components/educational/dna-diagrams"
+import {
+  LessonSection,
+  Prose,
+  Objectives,
+  StatGrid,
+  SourceLinks,
+  Analogy,
+  Misconception,
+  Checkpoint,
+} from "@/components/educational/learning-theme"
+import FlashcardsPanel from "@/components/educational/flashcards-panel"
 
 interface EducationalLearningPanelProps {
   onClose: () => void
@@ -57,12 +70,21 @@ export default function EducationalLearningPanel({
   onProgressUpdate,
 }: EducationalLearningPanelProps) {
   const { toast } = useToast()
-  const [activeTab, setActiveTab] = useState<"modules" | "glossary" | "progress">("modules")
+  const [activeTab, setActiveTab] = useState<"modules" | "flashcards" | "glossary" | "progress">("modules")
   const [selectedModule, setSelectedModule] = useState<LearningModule | null>(null)
   const [currentLessonIndex, setCurrentLessonIndex] = useState(0)
   const [showQuiz, setShowQuiz] = useState(false)
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({})
   const [quizSubmitted, setQuizSubmitted] = useState(false)
+  const [quizResult, setQuizResult] = useState<{
+    correct: number
+    total: number
+    score: number
+    passed: boolean
+    alreadyCompleted: boolean
+  } | null>(null)
+  /** Incremented on each retake; drives answer-order shuffling. */
+  const [attempt, setAttempt] = useState(0)
   const [searchTerm, setSearchTerm] = useState("")
   const [progress, setProgress] = useState<EducationalProgress>(
     initialProgress || {
@@ -125,6 +147,8 @@ export default function EducationalLearningPanel({
     setShowQuiz(false)
     setQuizAnswers({})
     setQuizSubmitted(false)
+    setQuizResult(null)
+    setAttempt(0)
   }
 
   const handleNextLesson = () => {
@@ -147,7 +171,8 @@ export default function EducationalLearningPanel({
   }
 
   const handleSubmitQuiz = () => {
-    if (!selectedModule) return
+    // Guard against a repeated submission re-awarding progress.
+    if (!selectedModule || quizSubmitted) return
 
     const totalQuestions = selectedModule.quiz.length
     let correctAnswers = 0
@@ -160,27 +185,36 @@ export default function EducationalLearningPanel({
 
     const score = Math.round((correctAnswers / totalQuestions) * 100)
     const passed = score >= 70
+    const alreadyCompleted = progress.completedModules.includes(selectedModule.id)
 
     setQuizSubmitted(true)
+    setQuizResult({ correct: correctAnswers, total: totalQuestions, score, passed, alreadyCompleted })
 
     if (passed) {
+      const previousBest = progress.moduleScores[selectedModule.id] ?? 0
+
+      // Only count the module and the quiz pass once. Retaking an already
+      // passed module can improve the recorded score but must not inflate
+      // completion counts or the quizzes-passed total.
       const updatedProgress = {
         ...progress,
-        completedModules: [...progress.completedModules, selectedModule.id],
-        moduleScores: { ...progress.moduleScores, [selectedModule.id]: score },
-        totalQuizzesPassed: progress.totalQuizzesPassed + 1,
+        completedModules: alreadyCompleted
+          ? progress.completedModules
+          : [...progress.completedModules, selectedModule.id],
+        moduleScores: { ...progress.moduleScores, [selectedModule.id]: Math.max(previousBest, score) },
+        totalQuizzesPassed: alreadyCompleted ? progress.totalQuizzesPassed : progress.totalQuizzesPassed + 1,
         lastStudyDate: new Date().toISOString(),
       }
       setProgress(updatedProgress)
 
       toast({
-        title: "🎉 Module Complete!",
-        description: `You scored ${score}% and passed the quiz!`,
+        title: alreadyCompleted ? "✅ Quiz Passed Again!" : "🎉 Module Complete!",
+        description: `You scored ${score}% (${correctAnswers} of ${totalQuestions} correct).`,
       })
     } else {
       toast({
         title: "Keep Learning!",
-        description: `You scored ${score}%. Review the material and try again!`,
+        description: `You scored ${score}% (${correctAnswers} of ${totalQuestions} correct). You need 70% to pass.`,
         variant: "destructive",
       })
     }
@@ -189,168 +223,285 @@ export default function EducationalLearningPanel({
   const handleRetakeQuiz = () => {
     setQuizAnswers({})
     setQuizSubmitted(false)
+    setQuizResult(null)
     setShowQuiz(true)
+    // Bumping the attempt reshuffles the answer order, so a retake tests
+    // knowledge rather than memory of which position was correct.
+    setAttempt((a) => a + 1)
+  }
+
+  /**
+   * Display order for each question's options, fixed for the whole attempt.
+   * The first attempt keeps the authored order; retakes are shuffled with a
+   * seeded generator so the order is stable across re-renders.
+   */
+  const optionOrders = useMemo(() => {
+    const orders: Record<string, number[]> = {}
+    if (!selectedModule) return orders
+
+    selectedModule.quiz.forEach((question, questionIndex) => {
+      const indices = question.options.map((_, i) => i)
+
+      if (attempt > 0) {
+        let seed = attempt * 7919 + questionIndex * 104729 + 1
+        const next = () => {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff
+          return seed / 0x7fffffff
+        }
+        for (let i = indices.length - 1; i > 0; i--) {
+          const j = Math.floor(next() * (i + 1))
+          ;[indices[i], indices[j]] = [indices[j], indices[i]]
+        }
+      }
+
+      orders[question.id] = indices
+    })
+
+    return orders
+  }, [selectedModule, attempt])
+
+  // Compact summary shown under a lesson block when the content defines one.
+  const renderKeyTakeaway = (content: LessonContent) => {
+    if (!content.keyTakeaway) return null
+    return (
+      <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] p-4">
+        <Target className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
+        <div>
+          <div className="text-sm font-semibold text-emerald-300 mb-0.5">Key takeaway</div>
+          <p className="text-sm text-emerald-50/90 leading-relaxed">{content.keyTakeaway}</p>
+        </div>
+      </div>
+    )
+  }
+
+  // Lesson copy uses blank lines as paragraph breaks.
+  const paragraphs = (text: string) =>
+    text
+      .split("\n\n")
+      .map((p) => p.trim())
+      .filter(Boolean)
+
+  const renderBody = (text: string) => (
+    <Prose>
+      {paragraphs(text).map((p, i) => (
+        <p key={i}>{p}</p>
+      ))}
+    </Prose>
+  )
+
+  /** Lays text beside a diagram on wide screens, stacked on narrow ones. */
+  const withDiagram = (body: React.ReactNode, diagram?: LessonContent["diagram"]) => {
+    if (!diagram) return body
+    return (
+      <div className="grid gap-6 lg:grid-cols-5 lg:items-start">
+        <div className="lg:col-span-3 min-w-0">{body}</div>
+        <div className="lg:col-span-2 min-w-0 rounded-xl border border-slate-700/60 bg-slate-950/40 p-4">
+          <LessonDiagram name={diagram} />
+        </div>
+      </div>
+    )
   }
 
   const renderLessonContent = (content: LessonContent) => {
     switch (content.type) {
+      case "objectives":
+        return (
+          <LessonSection
+            accent="teal"
+            eyebrow="Lesson overview"
+            title={content.title}
+            icon={<Target className="w-5 h-5" />}
+          >
+            {renderBody(content.content)}
+            {content.objectives && (
+              <div className="mt-6">
+                <Objectives items={content.objectives} />
+              </div>
+            )}
+          </LessonSection>
+        )
+
+      case "data":
+        return (
+          <LessonSection
+            accent="violet"
+            eyebrow="Key figures"
+            title={content.title}
+            icon={<TrendingUp className="w-5 h-5" />}
+          >
+            {renderBody(content.content)}
+            {content.stats && (
+              <div className="mt-6">
+                <StatGrid stats={content.stats} />
+              </div>
+            )}
+            {renderKeyTakeaway(content)}
+          </LessonSection>
+        )
+
+      case "sources":
+        return (
+          <LessonSection
+            accent="teal"
+            eyebrow="Further reading"
+            title={content.title}
+            icon={<BookOpen className="w-5 h-5" />}
+          >
+            {renderBody(content.content)}
+            {content.links && (
+              <div className="mt-5">
+                <SourceLinks links={content.links} />
+              </div>
+            )}
+          </LessonSection>
+        )
+
+      case "checkpoint":
+        return content.checkpoint ? <Checkpoint {...content.checkpoint} /> : null
+
+      case "analogy":
+        return <Analogy>{content.content}</Analogy>
+
+      case "misconception":
+        return (
+          <LessonSection
+            accent="rose"
+            eyebrow={content.title ? "Common misconceptions" : undefined}
+            title={content.title}
+            icon={content.title ? <AlertTriangle className="w-5 h-5" /> : undefined}
+          >
+            {content.content && <div className="mb-5">{renderBody(content.content)}</div>}
+            {content.myth && content.reality && <Misconception myth={content.myth} reality={content.reality} />}
+          </LessonSection>
+        )
+
       case "text":
         return (
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardHeader>
-              <CardTitle className="text-lg text-white flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-blue-400" />
-                {content.title}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-slate-300 leading-relaxed">{content.content}</p>
-            </CardContent>
-          </Card>
+          <LessonSection
+            accent="slate"
+            title={content.title}
+            icon={content.title ? <BookOpen className="w-5 h-5" /> : undefined}
+          >
+            {withDiagram(renderBody(content.content), content.diagram)}
+            {renderKeyTakeaway(content)}
+          </LessonSection>
         )
+
       case "example":
         return (
-          <Card className="bg-purple-900/20 border-purple-500/30">
-            <CardHeader>
-              <CardTitle className="text-lg text-white flex items-center gap-2">
-                <Target className="w-5 h-5 text-purple-400" />
-                {content.title}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-purple-200 mb-3">{content.content}</p>
-              {content.points && (
-                <ul className="space-y-2">
-                  {content.points.map((point, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-purple-100">
-                      <ChevronRight className="w-4 h-4 text-purple-400 mt-1 flex-shrink-0" />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+          <LessonSection
+            accent="violet"
+            eyebrow="Worked example"
+            title={content.title}
+            icon={<Star className="w-5 h-5" />}
+          >
+            {withDiagram(
+              <>
+                {renderBody(content.content)}
+                {content.points && (
+                  <ul className="space-y-2.5 mt-4">
+                    {content.points.map((point, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <ChevronRight className="w-4 h-4 text-violet-400 mt-1 flex-shrink-0" />
+                        <span className="text-[15px] leading-relaxed text-slate-300">{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>,
+              content.diagram,
+            )}
+            {renderKeyTakeaway(content)}
+          </LessonSection>
         )
       case "visual":
         return (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.4 }}
-          >
-            <Card className="bg-cyan-900/20 border-cyan-500/30 overflow-hidden">
-              <CardContent className="pt-6">
-                <div className="flex items-start gap-3 mb-4">
-                  <Info className="w-5 h-5 text-cyan-400 mt-1 flex-shrink-0" />
-                  <p className="text-cyan-100 leading-relaxed">{content.content}</p>
-                </div>
-                {/* DNA Helix Animation */}
-                <div className="relative h-32 bg-cyan-950/30 rounded-lg flex items-center justify-center overflow-hidden">
+          <LessonSection accent="teal" eyebrow="Structure" title={content.title} icon={<Info className="w-5 h-5" />}>
+            {content.diagram ? (
+              withDiagram(renderBody(content.content), content.diagram)
+            ) : (
+              <>
+                {renderBody(content.content)}
+                {/* Decorative fallback for visual blocks that have no diagram yet */}
+                <div className="relative h-32 bg-slate-950/40 rounded-xl flex items-center justify-center overflow-hidden mt-4 border border-slate-700/60">
                   <div className="absolute inset-0 flex items-center justify-center">
                     {[...Array(8)].map((_, i) => (
                       <motion.div
                         key={i}
-                        className="absolute w-2 h-12 bg-gradient-to-b from-cyan-400 to-blue-500 rounded-full"
+                        className="absolute w-2 h-12 bg-gradient-to-b from-teal-400 to-sky-500 rounded-full"
                         style={{ left: `${12 + i * 12}%` }}
-                        animate={{
-                          y: [0, -10, 0],
-                          rotate: [0, 180, 360],
-                        }}
-                        transition={{
-                          duration: 3,
-                          delay: i * 0.2,
-                          repeat: Infinity,
-                          ease: "easeInOut",
-                        }}
+                        animate={{ y: [0, -10, 0], rotate: [0, 180, 360] }}
+                        transition={{ duration: 3, delay: i * 0.2, repeat: Infinity, ease: "easeInOut" }}
                       />
                     ))}
                   </div>
-                  <motion.div
-                    className="relative z-10 text-cyan-300 text-sm font-semibold"
-                    animate={{ opacity: [0.5, 1, 0.5] }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                  >
-                    DNA Structure
-                  </motion.div>
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+              </>
+            )}
+            {renderKeyTakeaway(content)}
+          </LessonSection>
         )
+
       case "interactive":
         return (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
+          <LessonSection
+            accent="emerald"
+            eyebrow="Try it yourself"
+            title={content.title || "Interactive example"}
+            icon={<Zap className="w-5 h-5" />}
           >
-            <Card className="bg-green-900/20 border-green-500/30">
-              <CardHeader>
-                <CardTitle className="text-lg text-white flex items-center gap-2">
-                  <Zap className="w-5 h-5 text-green-400" />
-                  Interactive Example
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="relative">
-                  <pre className="text-green-100 whitespace-pre-wrap font-sans mb-4 bg-green-950/30 p-4 rounded-lg">
-                    {content.content}
-                  </pre>
-                  {/* Interactive visualization */}
-                  <div className="grid grid-cols-4 gap-2 p-4 bg-green-950/30 rounded-lg">
-                    {['A', 'T', 'G', 'C'].map((nucleotide, i) => (
-                      <motion.button
-                        key={nucleotide}
-                        className="p-3 bg-green-800/40 hover:bg-green-700/60 rounded-lg text-white font-bold text-lg border border-green-500/30 transition-colors"
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        animate={{
-                          boxShadow: [
-                            '0 0 0px rgba(34, 197, 94, 0.5)',
-                            '0 0 15px rgba(34, 197, 94, 0.8)',
-                            '0 0 0px rgba(34, 197, 94, 0.5)',
-                          ],
-                        }}
-                        transition={{ duration: 2, delay: i * 0.3, repeat: Infinity }}
-                      >
-                        {nucleotide}
-                      </motion.button>
-                    ))}
-                  </div>
-                  <p className="text-xs text-green-300 mt-2 text-center">Click nucleotides to explore base pairing!</p>
+            <pre className="text-[15px] leading-relaxed text-emerald-50/90 whitespace-pre-wrap font-sans mb-4 bg-slate-950/50 border border-emerald-500/20 p-4 rounded-xl">
+              {content.content}
+            </pre>
+            <div className="grid grid-cols-4 gap-2">
+              {["A", "T", "G", "C"].map((nucleotide) => (
+                <div
+                  key={nucleotide}
+                  className="py-3 bg-slate-950/50 rounded-xl text-white font-semibold text-lg border border-emerald-500/25 text-center"
+                >
+                  {nucleotide}
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+              ))}
+            </div>
+            {renderKeyTakeaway(content)}
+          </LessonSection>
         )
+
       case "tip":
         return (
-          <Card className="bg-yellow-900/20 border-yellow-500/30">
-            <CardContent className="pt-6">
-              <div className="flex items-start gap-3">
-                <Lightbulb className="w-5 h-5 text-yellow-400 flex-shrink-0" />
-                <div>
-                  <div className="font-semibold text-yellow-300 mb-1">💡 Pro Tip</div>
-                  <p className="text-yellow-100">{content.content}</p>
-                </div>
+          <LessonSection
+            accent="amber"
+            eyebrow="Before you move on"
+            title={content.title}
+            icon={content.title ? <Lightbulb className="w-5 h-5" /> : undefined}
+          >
+            {!content.title && (
+              <div className="flex items-center gap-2 mb-2">
+                <Lightbulb className="w-5 h-5 text-amber-400" />
+                <span className="font-semibold text-amber-200">Tip</span>
               </div>
-            </CardContent>
-          </Card>
+            )}
+            {renderBody(content.content)}
+            {renderKeyTakeaway(content)}
+          </LessonSection>
         )
       case "warning":
         return (
-          <Card className="bg-red-900/20 border-red-500/30">
-            <CardContent className="pt-6">
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0" />
-                <div>
-                  <div className="font-semibold text-red-300 mb-1">⚠️ Important Note</div>
-                  <p className="text-red-100">{content.content}</p>
-                </div>
+          <LessonSection
+            accent="rose"
+            eyebrow="Important"
+            title={content.title}
+            icon={content.title ? <AlertTriangle className="w-5 h-5" /> : undefined}
+          >
+            {!content.title && (
+              <div className="flex items-center gap-2 mb-2">
+                <AlertTriangle className="w-5 h-5 text-rose-400" />
+                <span className="font-semibold text-rose-200">Important note</span>
               </div>
-            </CardContent>
-          </Card>
+            )}
+            {renderBody(content.content)}
+            {renderKeyTakeaway(content)}
+          </LessonSection>
         )
       default:
         return null
@@ -440,28 +591,124 @@ export default function EducationalLearningPanel({
     }
 
     if (showQuiz) {
+      const answeredCount = Object.keys(quizAnswers).length
+      const totalQuestions = selectedModule.quiz.length
+      const allAnswered = answeredCount === totalQuestions
+
       return (
-        <div className="p-6 space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                <Award className="w-6 h-6 text-yellow-400" />
-                Quiz: {selectedModule.title}
-              </h3>
-              <p className="text-slate-400 text-sm mt-1">Pass with 70% or higher to complete this module</p>
+        <div className="flex flex-col h-full min-h-0">
+          {/* Fixed header */}
+          <div className="flex-shrink-0 p-6 pb-4 space-y-4 border-b border-slate-800">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-xl font-bold text-white flex items-center gap-2">
+                  <Award className="w-6 h-6 text-yellow-400 flex-shrink-0" />
+                  <span className="truncate">Quiz: {selectedModule.title}</span>
+                </h3>
+                <p className="text-slate-400 text-sm mt-1">
+                  {attempt > 0 && !quizSubmitted
+                    ? `Attempt ${attempt + 1}. Answer order has been shuffled. You need 70% to pass.`
+                    : "Answer every question, then press Finish. You need 70% to pass."}
+                </p>
+              </div>
+              <Button variant="outline" onClick={() => setSelectedModule(null)} className="flex-shrink-0">
+                <X className="w-4 h-4 mr-2" />
+                Exit
+              </Button>
             </div>
-            <Button variant="outline" onClick={() => setSelectedModule(null)}>
-              <X className="w-4 h-4 mr-2" />
-              Exit
-            </Button>
+
+            {!quizSubmitted && (
+              <div>
+                <div className="flex justify-between text-sm mb-1.5">
+                  <span className="text-slate-400">
+                    {answeredCount} of {totalQuestions} answered
+                  </span>
+                  <span className="text-slate-400">{Math.round((answeredCount / totalQuestions) * 100)}%</span>
+                </div>
+                <Progress
+                  value={(answeredCount / totalQuestions) * 100}
+                  className="h-2"
+                  indicatorClassName="bg-gradient-to-r from-green-500 to-emerald-500"
+                />
+              </div>
+            )}
           </div>
 
-          <ScrollArea className="h-[60vh]">
-            <div className="space-y-6 pr-4">
+          {/* Scrollable questions */}
+          <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6">
+          {/* Score summary, shown after submitting */}
+          {quizSubmitted && quizResult && (
+            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+              <Card
+                className={
+                  quizResult.passed
+                    ? "bg-green-900/20 border-green-500/50"
+                    : "bg-red-900/20 border-red-500/50"
+                }
+              >
+                <CardContent className="pt-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <div
+                      className={`w-16 h-16 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        quizResult.passed ? "bg-green-500/20" : "bg-red-500/20"
+                      }`}
+                    >
+                      {quizResult.passed ? (
+                        <Trophy className="w-8 h-8 text-green-400" />
+                      ) : (
+                        <AlertTriangle className="w-8 h-8 text-red-400" />
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span
+                          className={`text-3xl font-bold ${quizResult.passed ? "text-green-300" : "text-red-300"}`}
+                        >
+                          {quizResult.score}%
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={
+                            quizResult.passed
+                              ? "bg-green-900/30 text-green-300 border-green-500/50"
+                              : "bg-red-900/30 text-red-300 border-red-500/50"
+                          }
+                        >
+                          {quizResult.passed ? "PASSED" : "NOT PASSED"}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-slate-300 mt-1">
+                        You answered <span className="font-semibold text-white">{quizResult.correct}</span> of{" "}
+                        <span className="font-semibold text-white">{quizResult.total}</span> questions correctly.
+                        {quizResult.passed
+                          ? " Passing score is 70%."
+                          : " You need 70% to complete this module \u2014 review the explanations below and try again."}
+                      </p>
+                      {quizResult.passed && quizResult.alreadyCompleted && (
+                        <p className="text-xs text-slate-400 mt-1">
+                          You had already completed this module, so your best score is kept.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <Progress
+                    value={quizResult.score}
+                    className="h-2 mt-4"
+                    indicatorClassName={quizResult.passed ? "bg-green-500" : "bg-red-500"}
+                  />
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          <div className="space-y-6">
               {selectedModule.quiz.map((question, index) => {
                 const userAnswer = quizAnswers[question.id]
                 const isCorrect = userAnswer === question.correctAnswer
                 const showFeedback = quizSubmitted
+                const order = optionOrders[question.id] ?? question.options.map((_, i) => i)
 
                 return (
                   <Card
@@ -471,13 +718,37 @@ export default function EducationalLearningPanel({
                     }`}
                   >
                     <CardHeader>
-                      <CardTitle className="text-lg text-white">
-                        Question {index + 1}: {question.question}
-                      </CardTitle>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-xs font-medium text-slate-400">
+                          Question {index + 1} of {selectedModule.quiz.length}
+                        </span>
+                        {showFeedback ? (
+                          <Badge
+                            variant="outline"
+                            className={
+                              isCorrect
+                                ? "bg-green-900/30 text-green-300 border-green-500/50"
+                                : "bg-red-900/30 text-red-300 border-red-500/50"
+                            }
+                          >
+                            {isCorrect ? "Correct" : "Incorrect"}
+                          </Badge>
+                        ) : (
+                          userAnswer === undefined && (
+                            <Badge variant="outline" className="bg-slate-900/40 text-slate-400 border-slate-600">
+                              Unanswered
+                            </Badge>
+                          )
+                        )}
+                      </div>
+                      <CardTitle className="text-lg text-white">{question.question}</CardTitle>
                     </CardHeader>
                     <CardContent>
                       <div className="space-y-2">
-                        {question.options.map((option, optionIndex) => {
+                        {/* Options are rendered in the attempt's display order, but
+                            always stored and scored by their original index. */}
+                        {order.map((optionIndex) => {
+                          const option = question.options[optionIndex]
                           const isSelected = userAnswer === optionIndex
                           const isCorrectAnswer = optionIndex === question.correctAnswer
 
@@ -497,22 +768,22 @@ export default function EducationalLearningPanel({
                                     ? "bg-purple-900/30 border-purple-500/50 text-white"
                                     : "bg-slate-900/30 border-slate-700 text-slate-300 hover:bg-slate-800/50 hover:border-slate-600"
                               }`}
-                              whileHover={!quizSubmitted ? { scale: 1.02, x: 4 } : {}}
-                              whileTap={!quizSubmitted ? { scale: 0.98 } : {}}
+                              whileHover={!quizSubmitted ? { scale: 1.01, x: 3 } : {}}
+                              whileTap={!quizSubmitted ? { scale: 0.99 } : {}}
                             >
                               <div className="flex items-center gap-2">
                                 {quizSubmitted ? (
                                   isCorrectAnswer ? (
-                                    <CheckCircle2 className="w-5 h-5 text-green-400" />
+                                    <CheckCircle2 className="w-5 h-5 text-green-400 flex-shrink-0" />
                                   ) : isSelected ? (
-                                    <X className="w-5 h-5 text-red-400" />
+                                    <X className="w-5 h-5 text-red-400 flex-shrink-0" />
                                   ) : (
-                                    <Circle className="w-5 h-5 text-slate-600" />
+                                    <Circle className="w-5 h-5 text-slate-600 flex-shrink-0" />
                                   )
                                 ) : isSelected ? (
-                                  <CheckCircle2 className="w-5 h-5 text-purple-400" />
+                                  <CheckCircle2 className="w-5 h-5 text-purple-400 flex-shrink-0" />
                                 ) : (
-                                  <Circle className="w-5 h-5 text-slate-600" />
+                                  <Circle className="w-5 h-5 text-slate-600 flex-shrink-0" />
                                 )}
                                 <span>{option}</span>
                               </div>
@@ -522,60 +793,65 @@ export default function EducationalLearningPanel({
                       </div>
                       {showFeedback && (
                         <div className="mt-4 p-3 bg-blue-900/20 border border-blue-500/30 rounded-lg">
-                          <div className="text-blue-300 text-sm font-semibold mb-1">Explanation:</div>
-                          <div className="text-blue-100 text-sm">{question.explanation}</div>
+                          <div className="text-blue-300 text-sm font-semibold mb-1">Explanation</div>
+                          <div className="text-blue-100 text-sm leading-relaxed">{question.explanation}</div>
                         </div>
                       )}
                     </CardContent>
                   </Card>
                 )
               })}
-            </div>
-          </ScrollArea>
+          </div>
+          </div>
 
-          <div className="flex justify-between items-center bg-slate-800/30 p-4 rounded-lg">
-            <Button variant="outline" onClick={() => setShowQuiz(false)} className="border-slate-600">
-              <ChevronLeft className="w-4 h-4 mr-2" />
-              Back to Lessons
-            </Button>
-            <div className="flex items-center gap-3">
-              <div className="text-sm text-slate-400">
-                {Object.keys(quizAnswers).length} / {selectedModule.quiz.length} answered
-              </div>
+          {/* Sticky action bar. Always visible so the Finish button can never
+              be scrolled out of reach. */}
+          <div className="flex-shrink-0 border-t border-slate-700 bg-slate-900/95 backdrop-blur-sm p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <Button variant="outline" onClick={() => setShowQuiz(false)} className="border-slate-600 sm:w-auto">
+                <ChevronLeft className="w-4 h-4 mr-2" />
+                Back to Lessons
+              </Button>
+
               {!quizSubmitted ? (
-                <Button
-                  onClick={handleSubmitQuiz}
-                  disabled={Object.keys(quizAnswers).length !== selectedModule.quiz.length}
-                  className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed px-8 py-6 text-lg font-semibold shadow-lg"
-                >
-                  {Object.keys(quizAnswers).length === selectedModule.quiz.length ? (
-                    <>
-                      <Award className="w-5 h-5 mr-2" />
-                      Submit Quiz
-                    </>
-                  ) : (
-                    <>
-                      Answer All Questions
-                      <ChevronRight className="w-4 h-4 ml-2" />
-                    </>
-                  )}
-                </Button>
-              ) : (
-                <div className="flex gap-3">
-                  <Button 
-                    onClick={handleRetakeQuiz} 
-                    variant="outline"
-                    className="border-yellow-500/50 text-yellow-300 hover:bg-yellow-900/20"
-                  >
-                    <ChevronLeft className="w-4 h-4 mr-2" />
-                    Retake Quiz
-                  </Button>
+                <div className="flex items-center gap-3 justify-end">
+                  <span className="text-sm text-slate-400 hidden sm:block">
+                    {allAnswered ? "All questions answered" : `${totalQuestions - answeredCount} left to answer`}
+                  </span>
                   <Button
-                    onClick={() => setSelectedModule(null)}
-                    className="bg-gradient-to-r from-green-500 to-emerald-600"
+                    onClick={handleSubmitQuiz}
+                    disabled={!allAnswered}
+                    title={allAnswered ? "Submit and see your score" : "Answer every question first"}
+                    className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed px-6 py-5 text-base font-semibold shadow-lg"
                   >
-                    Complete Module
+                    <Award className="w-5 h-5 mr-2" />
+                    {allAnswered ? "Finish & Check Answers" : `Finish (${answeredCount}/${totalQuestions})`}
+                  </Button>
+                </div>
+              ) : quizResult?.passed ? (
+                <div className="flex flex-wrap gap-3 justify-end">
+                  <Button
+                    onClick={handleRetakeQuiz}
+                    variant="outline"
+                    className="border-slate-600 text-slate-300 hover:bg-slate-800"
+                  >
+                    Try for a higher score
+                  </Button>
+                  <Button onClick={() => setSelectedModule(null)} className="bg-gradient-to-r from-green-500 to-emerald-600">
+                    Continue
                     <CheckCircle2 className="w-4 h-4 ml-2" />
+                  </Button>
+                </div>
+              ) : (
+                // Below 70% the module stays locked. Retaking is the only way on.
+                <div className="flex items-center gap-3 justify-end">
+                  <span className="text-sm text-amber-300/90 hidden sm:block">Module locked until you reach 70%</span>
+                  <Button
+                    onClick={handleRetakeQuiz}
+                    className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 px-6 py-5 text-base font-semibold shadow-lg"
+                  >
+                    Retake Full Quiz
+                    <ChevronRight className="w-4 h-4 ml-2" />
                   </Button>
                 </div>
               )}
@@ -607,7 +883,7 @@ export default function EducationalLearningPanel({
         </div>
 
         <ScrollArea className="flex-1 p-6">
-          <div className="space-y-6 max-w-3xl mx-auto">{renderLessonContent(currentContent)}</div>
+          <div className="space-y-6 max-w-5xl mx-auto pb-4">{renderLessonContent(currentContent)}</div>
         </ScrollArea>
 
         <div className="p-6 border-t border-slate-700 flex justify-between">
@@ -814,6 +1090,10 @@ export default function EducationalLearningPanel({
               <BookOpen className="w-4 h-4 mr-2" />
               Learning Modules
             </TabsTrigger>
+            <TabsTrigger value="flashcards">
+              <Layers className="w-4 h-4 mr-2" />
+              Flashcards
+            </TabsTrigger>
             <TabsTrigger value="glossary">
               <Search className="w-4 h-4 mr-2" />
               Glossary
@@ -827,6 +1107,9 @@ export default function EducationalLearningPanel({
           <div className="flex-1 overflow-hidden">
             <TabsContent value="modules" className="h-full m-0">
               {renderModuleView()}
+            </TabsContent>
+            <TabsContent value="flashcards" className="h-full m-0">
+              <FlashcardsPanel />
             </TabsContent>
             <TabsContent value="glossary" className="h-full m-0">
               {renderGlossaryView()}

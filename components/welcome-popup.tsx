@@ -97,7 +97,7 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
             </div>
 
             {/* Content */}
-            <div className="relative p-8 overflow-hidden">
+            <div className="relative p-5 sm:p-8 max-h-[92dvh] overflow-y-auto overscroll-contain">
               {/* Close button */}
               <button
                 onClick={handleClose}
@@ -133,7 +133,7 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.4, type: "spring", stiffness: 100 }}
-                  className="text-4xl font-bold text-center text-white mb-2"
+                  className="text-2xl sm:text-4xl font-bold text-center text-white mb-2"
                 >
                   <motion.span
                     initial={{ opacity: 0, x: -20 }}
@@ -155,7 +155,7 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.4 }}
-                  className="text-lg text-center text-purple-100/80 max-w-lg"
+                  className="text-base sm:text-lg text-center text-purple-100/80 max-w-lg"
                 >
                   Design unique individuals by combining genetic, environmental, and psychological traits
                 </motion.p>
@@ -166,7 +166,7 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.5 }}
-                className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8"
+                className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 mb-6 sm:mb-8"
               >
                 <FeatureCard
                   icon={<Dna className="text-purple-300" />}
@@ -197,7 +197,7 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
               >
                 <Button
                   onClick={handleClose}
-                  className="px-8 py-6 text-lg font-medium rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-700 text-white shadow-lg shadow-purple-500/30 transition-all hover:shadow-purple-500/50 hover:scale-105"
+                  className="px-8 py-6 text-lg font-medium rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-600 hover:from-purple-600 hover:to-fuchsia-700 text-white shadow-lg shadow-purple-500/30 transition-all hover:shadow-purple-500/50 sm:hover:scale-105"
                 >
                   <Sparkles className="mr-2 h-5 w-5" />
                   Start Creating
@@ -206,8 +206,8 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
             </div>
 
             {/* Decorative elements */}
-            <div className="absolute top-10 left-10 w-20 h-20 rounded-full bg-gradient-to-r from-purple-500/20 to-fuchsia-500/20 blur-xl"></div>
-            <div className="absolute bottom-10 right-10 w-20 h-20 rounded-full bg-gradient-to-r from-fuchsia-500/20 to-pink-500/20 blur-xl"></div>
+            <div className="absolute top-10 left-10 w-20 h-20 rounded-full bg-gradient-to-r from-purple-500/20 to-fuchsia-500/20 blur-xl w-full sm:w-auto"></div>
+            <div className="absolute bottom-10 right-10 w-20 h-20 rounded-full bg-gradient-to-r from-fuchsia-500/20 to-pink-500/20 blur-xl w-full sm:w-auto"></div>
           </motion.div>
         </motion.div>
       )}
@@ -221,7 +221,7 @@ function FeatureCard({ icon, title, description, delay }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="bg-white/10 backdrop-blur-md rounded-xl p-5 border border-white/10 hover:bg-white/15 transition-colors"
+      className="bg-white/10 backdrop-blur-md rounded-xl p-4 sm:p-5 border border-white/10 hover:bg-white/15 transition-colors"
     >
       <div className="flex items-center mb-3">
         <div className="p-2 rounded-lg bg-white/10">{icon}</div>

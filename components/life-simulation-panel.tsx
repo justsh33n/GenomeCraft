@@ -43,6 +43,16 @@ interface LifeSimulationPanelProps {
   mode?: "scientist" | "fun" | "educational"
 }
 
+/** Display names for the simulation stats, used in decision feedback. */
+const STAT_LABELS: Record<string, string> = {
+  health: "Health",
+  career: "Career",
+  relationships: "Relationships",
+  happiness: "Happiness",
+  wealth: "Wealth",
+  knowledge: "Knowledge",
+}
+
 export default function LifeSimulationPanel({
   lifeData,
   onClose,
@@ -100,6 +110,16 @@ export default function LifeSimulationPanel({
   const [miniGameScore, setMiniGameScore] = useState(0)
   const [reactions, setReactions] = useState<string[]>([])
   const [showCelebration, setShowCelebration] = useState(false)
+  // Actual stat/personality deltas from the most recent decision, shown
+  // briefly so the consequences of a choice are visible.
+  const [decisionChanges, setDecisionChanges] = useState<Array<{ label: string; delta: number }> | null>(null)
+
+  // Auto-dismiss the change summary so it doesn't linger over the next event.
+  useEffect(() => {
+    if (!decisionChanges) return
+    const timer = setTimeout(() => setDecisionChanges(null), 6000)
+    return () => clearTimeout(timer)
+  }, [decisionChanges])
 
   // Get mode-specific configuration
   const getModeConfig = () => {
@@ -1485,6 +1505,40 @@ export default function LifeSimulationPanel({
         return // Stop processing other effects if death occurs
       }
 
+      // Work out the changes the player will ACTUALLY see. This mirrors the
+      // clamping applied below, so a +15 effect on a stat already at 95 is
+      // reported as +5 rather than +15. Nothing here alters the outcome.
+      const appliedChanges: Array<{ label: string; delta: number }> = []
+
+      if (decision.effects) {
+        Object.entries(decision.effects).forEach(([stat, change]: [string, any]) => {
+          if (stat in stats && typeof change === "number") {
+            const before = stats[stat as keyof typeof stats]
+            const after = Math.max(0, Math.min(100, before + change))
+            if (after !== before) {
+              appliedChanges.push({ label: STAT_LABELS[stat] ?? stat, delta: after - before })
+            }
+          }
+        })
+      }
+
+      if (decision.personalityEffect) {
+        Object.entries(decision.personalityEffect).forEach(([trait, change]: [string, any]) => {
+          if (typeof change !== "number") return
+          const current = (personality as Record<string, number>)[trait]
+          const before = typeof current === "number" ? current : 50
+          const after = Math.max(0, Math.min(100, before + change))
+          if (after !== before) {
+            appliedChanges.push({
+              label: trait.charAt(0).toUpperCase() + trait.slice(1),
+              delta: after - before,
+            })
+          }
+        })
+      }
+
+      setDecisionChanges(appliedChanges.length > 0 ? appliedChanges : null)
+
       // Apply effects to stats
       setStats((prevStats) => {
         const newStats = { ...prevStats }
@@ -1563,7 +1617,15 @@ export default function LifeSimulationPanel({
         setUsedEventIds((prev) => [...prev, currentEvent.id])
       }
     },
-    [onEarnCoins, personality, currentEvent, checkForAchievements, checkForPossessions, modeConfig.showGameElements],
+    [
+      onEarnCoins,
+      personality,
+      stats,
+      currentEvent,
+      checkForAchievements,
+      checkForPossessions,
+      modeConfig.showGameElements,
+    ],
   )
 
   // AI-generated dynamic event system
@@ -2015,7 +2077,7 @@ export default function LifeSimulationPanel({
       exit={{ opacity: 0 }}
     >
       <motion.div
-        className="bg-slate-900 border border-purple-500/30 rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col"
+        className="bg-slate-900 border border-purple-500/30 rounded-lg shadow-xl w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[90dvh] rounded-none sm:rounded-lg flex flex-col"
         initial={{ scale: 0.9, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         transition={{ type: "spring", damping: 20, stiffness: 300 }}
@@ -2039,7 +2101,7 @@ export default function LifeSimulationPanel({
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-400">
+              <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> Age {currentAge}
                 </span>
@@ -2066,7 +2128,7 @@ export default function LifeSimulationPanel({
           </div>
         </div>
 
-        <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
           <div className="w-full md:w-2/3 p-4 flex flex-col">
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
@@ -2294,7 +2356,7 @@ export default function LifeSimulationPanel({
             </div>
           </div>
 
-          <div className="w-full md:w-1/3 p-4 border-t md:border-t-0 md:border-l border-purple-500/20 flex flex-col">
+          <div className="w-full md:w-1/3 p-4 border-b md:border-b-0 md:border-l border-purple-500/20 flex flex-col order-first md:order-none">
             <div className="mb-4 flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <div className="px-2 py-1 bg-slate-800 rounded text-xs text-white">Year: {currentYear}</div>
@@ -2378,6 +2440,40 @@ export default function LifeSimulationPanel({
               )}
             </AnimatePresence>
 
+            {/* What that decision actually changed. Values come from the
+                simulation's own effects after clamping, so they always match
+                the stat bars above. */}
+            <AnimatePresence>
+              {decisionChanges && decisionChanges.length > 0 && (
+                <motion.div
+                  className="mb-4 p-3 rounded-lg border border-slate-700 bg-slate-900/70"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                >
+                  <div className="text-xs font-medium text-slate-400 mb-2">What changed</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {decisionChanges.map((change, index) => (
+                      <motion.span
+                        key={`${change.label}-${index}`}
+                        initial={{ opacity: 0, scale: 0.85 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: index * 0.06 }}
+                        className={`text-xs font-medium px-2 py-1 rounded-md border ${
+                          change.delta > 0
+                            ? "bg-emerald-900/40 border-emerald-500/40 text-emerald-300"
+                            : "bg-red-900/40 border-red-500/40 text-red-300"
+                        }`}
+                      >
+                        {change.label} {change.delta > 0 ? "+" : ""}
+                        {change.delta}
+                      </motion.span>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Fun reactions and celebration effects for fun mode */}
             {modeConfig.showGameElements && (
               <>
@@ -2455,7 +2551,7 @@ export default function LifeSimulationPanel({
                       exit={{ opacity: 0 }}
                     >
                       <motion.div
-                        className="bg-slate-900 border border-purple-500/30 rounded-lg p-6 w-80 text-center"
+                        className="bg-slate-900 border border-purple-500/30 rounded-lg p-6 w-80 max-w-[90vw]text-center"
                         initial={{ scale: 0.9, y: 20 }}
                         animate={{ scale: 1, y: 0 }}
                         exit={{ scale: 0.9, y: 20 }}
@@ -2554,7 +2650,7 @@ export default function LifeSimulationPanel({
               </motion.div>
             )}
 
-            <div className="flex-1 flex flex-col">
+            <div className="h-80 md:h-auto md:flex-1 shrink-0 flex flex-col">
               <h3 className="text-sm font-medium text-white mb-2">
                 {mode === "scientist"
                   ? "Analysis Timeline"
@@ -2562,7 +2658,7 @@ export default function LifeSimulationPanel({
                     ? "Learning Timeline"
                     : "Life Timeline"}
               </h3>
-              <ScrollArea className="flex-1">
+              <ScrollArea className="h-64 md:h-auto md:flex-1">
                 <div className="relative pl-6 border-l border-blue-500/50 space-y-4">
                   {lifeEvents.map((event, index) => (
                     <div key={index} className={`relative ${currentAge >= event.age ? "opacity-100" : "opacity-50"}`}>
@@ -2622,8 +2718,8 @@ export default function LifeSimulationPanel({
           </div>
         </div>
 
-        <div className="p-4 border-t border-purple-500/20 flex justify-between items-center">
-          <div className="text-xs text-slate-400">
+        <div className="p-3 sm:p-4 border-t border-purple-500/20 flex flex-col sm:flex-row gap-2 sm:justify-between sm:items-center">
+          <div className="text-xs text-slate-400 hidden sm:block">
             {mode === "scientist"
               ? "Scientific analysis in progress - observe data patterns and correlations"
               : mode === "educational"

@@ -38,6 +38,9 @@ import {
   GraduationCap,
   TestTube,
   BookOpen,
+  HelpCircle,
+  Hand,
+  MousePointer2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -61,6 +64,7 @@ import TutorialModal from "./tutorial-modal"
 import InteractiveResearchTutorial from "./interactive-research-tutorial"
 import EducationalLearningPanel from "./educational-learning-panel"
 import EducationalWelcomeModal from "./educational-welcome-modal"
+import GenomeReportPanel from "./educational/genome-report-panel"
 import type { EducationalProgress } from "@/lib/educational-content"
 
 // Simple error boundary component
@@ -182,6 +186,16 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const [isPremium, setIsPremium] = useState(false)
   const isMobile = useMobile()
   const { toast } = useToast()
+  // True on devices whose primary input is touch. Used to offer tap-to-add,
+  // since HTML5 drag-and-drop does not fire on touch screens.
+  const [isTouchDevice, setIsTouchDevice] = useState(false)
+    // On phones, start with the palette closed and the demo bar hidden
+  useEffect(() => {
+    if (isMobile) {
+      setSidebarCollapsed(true)
+      setShowDemoControls(false)
+    }
+  }, [isMobile])
   const [showLifePanel, setShowLifePanel] = useState(false)
   const [showSimulation, setShowSimulation] = useState(false)
   const [generatedLife, setGeneratedLife] = useState<any>(null)
@@ -247,6 +261,15 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const [hasCompletedTutorial, setHasCompletedTutorial] = useState(false)
 
   // Add this useEffect near the top of the ReactFlowGame component, after the state declarations:
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return
+    const query = window.matchMedia("(pointer: coarse)")
+    const update = () => setIsTouchDevice(query.matches)
+    update()
+    query.addEventListener?.("change", update)
+    return () => query.removeEventListener?.("change", update)
+  }, [])
 
   useEffect(() => {
     // Suppress ResizeObserver errors that can occur with ReactFlow
@@ -473,6 +496,12 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         "bdnf-val66met": "BDNF (Brain-Derived Neurotrophic Factor) demonstrates neuroplasticity genes. Learn how this protein helps neurons grow and form new connections, affecting learning and memory.",
         "drd4-vntr": "The DRD4 gene affects dopamine receptors, showing the genetic basis of personality traits like novelty-seeking. Illustrates how genes influence behavior.",
         "maoa-vntr": "This gene regulates monoamine oxidase A enzyme, demonstrating how genetics can influence aggression and impulse control, especially when combined with environmental factors.",
+        "cacna1c": "This gene builds a calcium channel that helps brain cells send signals. A good example of pleiotropy, where one gene is linked to several different conditions.",
+        "disc1": "DISC1 helps guide neurons to the right place while the brain is being built. It shows how genes act as construction instructions during early development.",
+        "nrg1": "Neuregulin 1 helps neurons form and strengthen their connections. Use it to explore how genes support synaptic plasticity, the basis of learning.",
+        "slc6a4": "This gene recycles serotonin between neurons. A clear example of how a single transporter protein can influence mood regulation.",
+        "tph2": "TPH2 controls an enzyme that produces serotonin in the brain. It demonstrates how a gene sets the available supply of a neurotransmitter.",
+        "oxtr": "The oxytocin receptor gene affects how strongly cells respond to oxytocin. It illustrates the biological basis of bonding, trust and empathy.",
         
         // Environment nodes - educational focus
         "prenatal-nutrition": "Prenatal nutrition demonstrates critical periods in development. Learn how maternal diet affects fetal brain development through epigenetic mechanisms and nutrient availability.",
@@ -480,12 +509,35 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         "educational-attainment": "Education quality shows environmental effects on cognitive development. Learn how enriched environments can enhance genetic predispositions for intelligence.",
         "social-support": "Social support demonstrates the importance of relationships for healthy development. Study how social bonds affect stress response and mental health outcomes.",
         "stress-exposure": "Chronic stress exposure shows how environment can affect gene expression through epigenetic mechanisms. Learn about the HPA axis and stress physiology.",
+        "toxin-exposure": "Exposure to substances such as lead or mercury shows that the environment can physically alter a developing brain. A clear case of nurture acting on biology.",
+        "physical-activity": "Exercise raises BDNF levels and supports the growth of new neurons. Use it to study how behaviour can physically change the brain.",
+        "sleep-quality": "Sleep is when memories are consolidated and the brain clears metabolic waste. Explore why one daily behaviour has such large cognitive effects.",
+        "nutrition-quality": "Diet supplies the raw materials for neurotransmitters and cell membranes. Shows how everyday inputs shape brain chemistry.",
+        "trauma-exposure": "Adverse childhood experiences demonstrate how early stress can leave lasting epigenetic marks that change how genes are switched on and off.",
+        "cultural-factors": "Culture shapes values, language and learning styles. Use it to see how environment operates at the level of whole communities, not just individuals.",
+        "urbanization": "Urban and rural settings differ in noise, green space, pollution and social density. A good way to study environment at the population scale.",
         
         // Psychological nodes - educational focus
         "executive-function": "Executive function encompasses cognitive control processes. Learn about the prefrontal cortex and how it develops through childhood and adolescence.",
         "working-memory": "Working memory is central to cognitive ability. Understand how information is temporarily stored and manipulated, and its role in learning.",
         "emotional-regulation": "Emotional regulation develops through childhood. Learn about the limbic system and how emotional control emerges from brain maturation and experience.",
         "social-cognition": "Social cognition includes theory of mind and perspective-taking. Study how humans develop the ability to understand others' mental states.",
+        "cognitive-flexibility": "Cognitive flexibility is the ability to switch strategies when the rules change. Study how the brain adapts instead of repeating old habits.",
+        "attention-control": "Attention uses separate networks for staying alert, orienting to something new, and filtering out distractions. Explore how focus is actually built.",
+        "processing-speed": "Processing speed measures how quickly the brain handles information, largely reflecting myelination. Shows how brain structure affects performance.",
+        "verbal-fluency": "Verbal fluency draws on both stored language and executive search strategies. A useful window into how two brain systems cooperate.",
+        "memory-consolidation": "Consolidation turns short-term experiences into long-term memories, mainly through the hippocampus during sleep. Learn how memories become durable.",
+        "stress-reactivity": "This is how strongly the HPA axis and cortisol respond to pressure. Explore why an identical stressor affects different people very differently.",
+        "reward-sensitivity": "Reward sensitivity reflects how strongly the dopamine system responds to positive outcomes, shaping motivation and habit formation.",
+        "impulse-control": "Impulse control is the ability to pause before acting and delay gratification. It matures slowly through adolescence alongside the prefrontal cortex.",
+        
+        // Outcome nodes - educational focus
+        "cognitive-performance": "A combined measure of reasoning and accumulated knowledge. Use it to see how many genetic and environmental inputs add up to a single outcome.",
+        "academic-achievement": "School performance in reading, mathematics and science. Shows how biology and opportunity jointly produce a real-world result.",
+        "mental-health-index": "An overall picture of psychological wellbeing. Demonstrates that mental health emerges from many interacting factors, never a single gene.",
+        "social-functioning": "How well someone forms and maintains relationships. Connects underlying biological traits to everyday social life.",
+        "occupational-success": "Career progress and job satisfaction. A long-term outcome shaped by traits, environment and chance together.",
+        "physical-health": "Overall physical wellbeing across the lifespan. Useful for exploring how mind and body outcomes are linked.",
       }
       return educationalDescriptions[nodeId] || originalDescription
     }
@@ -997,10 +1049,19 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         if (modeConfig.showCoins) {
           setUserXp((prev) => prev + 5)
         }
+      } else {
+        // Previously this failed silently, which left users unsure whether the
+        // app was broken. Explain the rule instead.
+        toast({
+          title: "Can't connect a node to itself",
+          description: "Drag from this node's handle to a handle on a different node.",
+          variant: "destructive",
+        })
+        return
       }
       updateObjectiveProgress("create-connections")
     },
-    [setEdges, isMobile, updateObjectiveProgress, modeConfig.showCoins],
+    [setEdges, isMobile, updateObjectiveProgress, modeConfig.showCoins, toast],
   )
 
   // Handle drag over for node dropping
@@ -1052,9 +1113,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       // Calculate position
       const position = calculateNodePosition(type, event.clientX, event.clientY)
 
-      // Apply fun mode transformations to node data
+      // Apply friendly label/description transforms for fun and educational modes.
+      // Scientist mode intentionally keeps the raw research text.
       const transformedData = { ...nodeData }
-      if (mode === "fun") {
+      if (mode !== "scientist") {
         transformedData.label = getFunModeNodeName(nodeData.id, nodeData.label)
         transformedData.description = getFunModeDescription(nodeData.id, nodeData.description || "")
       }
@@ -1074,7 +1136,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       }
       updateObjectiveProgress("add-nodes")
     },
-    [reactFlowInstance, setNodes, calculateNodePosition, updateObjectiveProgress, modeConfig.showCoins],
+    [reactFlowInstance, setNodes, calculateNodePosition, updateObjectiveProgress, modeConfig.showCoins, mode],
   )
 
   // Handle node drag start
@@ -1092,12 +1154,64 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     [isMobile],
   )
 
+  // Tap-to-add fallback for touch devices.
+  //
+  // The palette uses HTML5 drag-and-drop, which never fires on touch screens,
+  // so dragging a node onto the canvas is impossible on a phone or tablet.
+  // Tapping places the node in the middle of the current viewport instead.
+  // This is additive: desktop drag-and-drop is untouched.
+  const addNodeFromPalette = useCallback(
+    (nodeType: string, data: any) => {
+      if (!reactFlowInstance || !reactFlowWrapper.current) return
+      if (isMobile) setSidebarCollapsed(true)
+
+      const bounds = reactFlowWrapper.current.getBoundingClientRect()
+      // Small scatter so repeated taps don't stack exactly on top of each other
+      const jitter = () => (Math.random() - 0.5) * 70
+      const position = calculateNodePosition(
+        nodeType,
+        bounds.left + bounds.width / 2 + jitter(),
+        bounds.top + bounds.height / 2 + jitter(),
+      )
+
+      const transformedData = { ...data }
+      if (mode !== "scientist") {
+        transformedData.label = getFunModeNodeName(data.id, data.label)
+        transformedData.description = getFunModeDescription(data.id, data.description || "")
+      }
+
+      setNodes((nds) =>
+        nds.concat({
+          id: `${nodeType}-${Date.now()}`,
+          type: nodeType,
+          position,
+          data: transformedData,
+        }),
+      )
+
+      if (window.navigator && window.navigator.vibrate) {
+        window.navigator.vibrate(30)
+      }
+
+      if (modeConfig.showCoins) {
+        setUserXp((prev) => prev + 10)
+      }
+      updateObjectiveProgress("add-nodes")
+
+      toast({
+        title: "Node added",
+        description: `"${transformedData.label}" was placed on your canvas.`,
+      })
+    },
+    [reactFlowInstance, calculateNodePosition, setNodes, modeConfig.showCoins, updateObjectiveProgress, toast, mode],
+  )
+
   // Add outcome nodes
   const addOutcomeNodes = useCallback(() => {
     const newNodes = outcomeNodeTemplates.map((template, index) => {
-      // Apply fun mode transformations to outcome node data
+      // Apply friendly label/description transforms for fun and educational modes
       const transformedTemplate = { ...template }
-      if (mode === "fun") {
+      if (mode !== "scientist") {
         transformedTemplate.label = getFunModeNodeName(template.id, template.label)
         transformedTemplate.description = getFunModeDescription(template.id, template.description || "")
       }
@@ -1127,7 +1241,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       title: "Outcomes Added",
       description: "Outcome nodes have been added to your canvas",
     })
-  }, [setNodes, reactFlowInstance, toast, modeConfig.showCoins])
+  }, [setNodes, reactFlowInstance, toast, modeConfig.showCoins, mode])
 
   // Show subscription modal instead of toggling premium directly
   const togglePremium = () => {
@@ -1204,8 +1318,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       const templateNodes = template.nodes || []
       const templateEdges = template.edges || []
       
-      // Apply fun mode transformations to template nodes if in fun mode
-      const transformedNodes = mode === "fun" ? templateNodes.map(node => ({
+      // Apply friendly transforms for fun and educational modes; scientist keeps raw text
+      const transformedNodes = mode !== "scientist" ? templateNodes.map(node => ({
         ...node,
         data: {
           ...node.data,
@@ -1273,9 +1387,9 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
             })
           : { x: 100 + index * 150, y: 100 }
 
-        // Apply fun mode transformations to trait data
+        // Apply friendly transforms for fun and educational modes
         const transformedTraitData = { ...trait }
-        if (mode === "fun") {
+        if (mode !== "scientist") {
           transformedTraitData.label = getFunModeNodeName(trait.id, trait.label)
           transformedTraitData.description = getFunModeDescription(trait.id, trait.description || "")
         }
@@ -1981,7 +2095,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     <div className="flex flex-col h-full overflow-hidden">
       {/* Premium Demo Controls - Only show in fun mode for testing */}
       {mode === "fun" && showDemoControls && (
-        <div className="p-3 bg-slate-900/95 border-b border-blue-500/20">
+        <div className="p-3 bg-slate-900/95 border-b border-blue-500/20 max-h-[40dvh] overflow-y-auto">
           <PremiumDemoControls 
             currentPlan={premiumManager.getPlan()}
             onPlanChange={handleDemoPlanChange}
@@ -1991,8 +2105,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       )}
       
       {/* Top menu */}
-      <div className="p-3 bg-black/40 backdrop-blur-sm flex items-center justify-between">
-        <div className="flex items-center gap-6">
+      <div className="p-2 sm:p-3 bg-black/40 backdrop-blur-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div className="topbar-row gap-3 sm:gap-6">
           {/* Mode indicator */}
           <div className="flex items-center gap-3">
             <div
@@ -2060,9 +2174,9 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         </div>
 
         {/* Action buttons - organized in two rows */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 min-w-0">
           {/* First row of buttons */}
-          <div className="flex items-center gap-3">
+          <div className="topbar-row">
             {/* Research Mode Tutorial Button */}
             {mode === "scientist" && (
               <Button
@@ -2101,17 +2215,18 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               </Button>
             )}
             
-            {/* Fun Mode Tutorial Button */}
-            {mode === "fun" && (
+            {/* Tutorial / Help button - available in fun and educational modes.
+                Scientist mode has its own dedicated research tutorial above. */}
+            {(mode === "fun" || mode === "educational") && (
               <Button
                 variant="outline"
                 size="sm"
                 className="bg-slate-800/70 border-slate-700 hover:bg-slate-700 px-3 relative"
                 onClick={handleReplayTutorial}
-                title="Show fun mode tutorial"
+                title="Show the how-to-use guide again"
               >
-                <BookOpen className="w-4 h-4 text-purple-400 mr-2" />
-                <span className="text-xs text-white">Tutorial</span>
+                <HelpCircle className={`w-4 h-4 mr-2 ${mode === "fun" ? "text-purple-400" : "text-green-400"}`} />
+                <span className="text-xs text-white">Help</span>
                 {!hasCompletedTutorial && (
                   <span className="absolute -top-1 -right-1 flex h-3 w-3">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
@@ -2127,6 +2242,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 size="sm"
                 className="bg-slate-800/70 border-slate-700 hover:bg-slate-700 px-3"
                 onClick={() => setShowEducationalPanel(true)}
+                data-tutorial="learning-modules"
               >
                 <BookOpen className="w-4 h-4 text-green-400 mr-2" />
                 <span className="text-xs text-white">Learning Modules</span>
@@ -2222,7 +2338,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           </div>
 
           {/* Second row of buttons */}
-          <div className="flex items-center gap-3">
+          <div className="topbar-row">
             <Button
               variant="outline"
               size="sm"
@@ -2250,7 +2366,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 console.log("Top menu Generate Life button clicked")
                 generateLifeSummary()
               }}
-              className={`bg-gradient-to-r ${modeConfig.color} hover:opacity-90 px-3`}
+              data-tutorial="generate-button"
+              className={`bg-gradient-to-r ${modeConfig.color} hover:opacity-90 px-3 shadow-lg`}
             >
               {modeConfig.generateButtonIcon}
               <span className="text-xs">{modeConfig.generateButtonText}</span>
@@ -2259,12 +2376,28 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         </div>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+            <div className="flex flex-1 overflow-hidden relative min-h-0">
+        {/* Dim backdrop behind the open drawer (mobile only) */}
+        {isMobile && !sidebarCollapsed && (
+          <div className="absolute inset-0 z-20 bg-black/50" onClick={() => setSidebarCollapsed(true)} />
+        )}
+
+        {/* Floating opener when the drawer is closed (mobile only) */}
+        {isMobile && sidebarCollapsed && (
+          <Button
+            onClick={() => setSidebarCollapsed(false)}
+            className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-full px-5 shadow-xl bg-gradient-to-r ${modeConfig.color}`}
+          >
+            <Dna className="w-4 h-4 mr-2" />
+            Add traits
+          </Button>
+        )}
+
         {/* Left sidebar */}
         <div
           className={`${
-            sidebarCollapsed ? "w-12" : "w-64 md:w-72"
-          } bg-black/60 backdrop-blur-md border-r border-purple-500/20 flex flex-col transition-all duration-300 shadow-xl z-10 h-full overflow-hidden`}
+            sidebarCollapsed ? "hidden md:flex md:w-12" : "flex w-[85vw] max-w-sm md:max-w-none md:w-72"
+          } absolute md:relative inset-y-0 left-0 bg-black/85 md:bg-black/60 backdrop-blur-md border-r border-purple-500/20 flex-col transition-all duration-300 shadow-xl z-30 md:z-10 h-full overflow-hidden`}
           data-tutorial="sidebar"
         >
           {sidebarCollapsed ? (
@@ -2477,8 +2610,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                         {filteredGenetic.map((node) => (
                           <div
                             key={node.id}
-                            className="p-3 bg-purple-900/30 border border-purple-500/30 rounded-md cursor-move hover:bg-purple-800/40 transition-colors hover:shadow-md hover:shadow-purple-900/30 group touch-action-none"
+                            className="p-3 min-h-[52px] bg-purple-900/30 border border-purple-500/30 rounded-md cursor-move hover:bg-purple-800/40 active:bg-purple-700/50 transition-colors hover:shadow-md hover:shadow-purple-900/30 group touch-manipulation"
                             onDragStart={(event) => onDragStart(event, "geneticNode", node)}
+                            onClick={() => isTouchDevice && addNodeFromPalette("geneticNode", node)}
+                            title={isTouchDevice ? "Tap to add to canvas" : "Drag onto the canvas"}
                             draggable
                           >
                             <div className="flex items-center gap-2">
@@ -2492,7 +2627,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                             </div>
                             {node.description && (
                               <p className="text-xs text-purple-300/70 mt-1 line-clamp-2">
-                                {mode === "fun" ? getFunModeDescription(node.id, node.description) : (
+                                {mode !== "scientist" ? getFunModeDescription(node.id, node.description) : (
                                   node.id === "iq" ? (
                                     <>Scientific basis: Polygenic trait influenced by variants in genes like COMT, BDNF, and CACNA1C. Heritability ~50-80%. Associated with working memory, processing speed, and executive function.</>
                                   ) : node.id === "creativity" ? (
@@ -2521,8 +2656,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                         {filteredEnvironment.map((node) => (
                           <div
                             key={node.id}
-                            className="p-3 bg-green-900/30 border border-green-500/30 rounded-md cursor-move hover:bg-green-800/40 transition-colors hover:shadow-md hover:shadow-green-900/30 group touch-action-none"
+                            className="p-3 min-h-[52px] bg-green-900/30 border border-green-500/30 rounded-md cursor-move hover:bg-green-800/40 active:bg-green-700/50 transition-colors hover:shadow-md hover:shadow-green-900/30 group touch-manipulation"
                             onDragStart={(event) => onDragStart(event, "environmentNode", node)}
+                            onClick={() => isTouchDevice && addNodeFromPalette("environmentNode", node)}
+                            title={isTouchDevice ? "Tap to add to canvas" : "Drag onto the canvas"}
                             draggable
                           >
                             <div className="flex items-center gap-2">
@@ -2536,7 +2673,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                             </div>
                             {node.description && (
                               <p className="text-xs text-green-300/70 mt-1 line-clamp-2">
-                                {mode === "fun" ? getFunModeDescription(node.id, node.description) : (
+                                {mode !== "scientist" ? getFunModeDescription(node.id, node.description) : (
                                   node.id === "family-wealth" ? (
                                     <>Scientific basis: Socioeconomic status affects gene expression through epigenetic mechanisms. Chronic stress from poverty alters cortisol patterns and brain development.</>
                                   ) : node.id === "parent-type" ? (
@@ -2561,8 +2698,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                         {filteredPsychological.map((node) => (
                           <div
                             key={node.id}
-                            className="p-3 bg-pink-900/30 border border-pink-500/30 rounded-md cursor-move hover:bg-pink-800/40 transition-colors hover:shadow-md hover:shadow-pink-900/30 group touch-action-none"
+                            className="p-3 min-h-[52px] bg-pink-900/30 border border-pink-500/30 rounded-md cursor-move hover:bg-pink-800/40 active:bg-pink-700/50 transition-colors hover:shadow-md hover:shadow-pink-900/30 group touch-manipulation"
                             onDragStart={(event) => onDragStart(event, "psychologicalNode", node)}
+                            onClick={() => isTouchDevice && addNodeFromPalette("psychologicalNode", node)}
+                            title={isTouchDevice ? "Tap to add to canvas" : "Drag onto the canvas"}
                             draggable
                           >
                             <div className="flex items-center gap-2">
@@ -2576,7 +2715,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                             </div>
                             {node.description && (
                               <p className="text-xs text-pink-300/70 mt-1 line-clamp-2">
-                                {mode === "fun" ? getFunModeDescription(node.id, node.description) : (
+                                {mode !== "scientist" ? getFunModeDescription(node.id, node.description) : (
                                   node.id === "self-esteem" ? (
                                     <>Scientific basis: Correlates with activity in medial prefrontal cortex and anterior cingulate. Influenced by serotonin system functioning and social feedback processing.</>
                                   ) : node.id === "ambition" ? (
@@ -2643,8 +2782,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                             return (
                               <div
                                 key={`${trait.id}-${Date.now()}`}
-                                className={`p-3 ${bgClass} border ${borderClass} rounded-md cursor-move ${hoverBgClass} transition-colors hover:shadow-md ${shadowClass} group touch-action-none`}
+                                className={`p-3 min-h-[52px] ${bgClass} border ${borderClass} rounded-md cursor-move ${hoverBgClass} transition-colors hover:shadow-md ${shadowClass} group touch-manipulation`}
                                 onDragStart={(event) => onDragStart(event, trait.type, trait)}
+                                onClick={() => isTouchDevice && addNodeFromPalette(trait.type, trait)}
+                                title={isTouchDevice ? "Tap to add to canvas" : "Drag onto the canvas"}
                                 draggable
                               >
                                 <div className="flex items-center gap-2">
@@ -2671,7 +2812,59 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         </div>
 
         {/* React Flow Canvas */}
-        <div className="flex-1 bg-black/40 backdrop-blur-sm" data-tutorial="canvas">
+        <div className="flex-1 bg-black/40 backdrop-blur-sm relative" data-tutorial="canvas">
+          {/* First-run guidance. Shown only while the canvas is empty and
+              pointer-events are disabled so it never blocks the canvas. */}
+          {nodes.length === 0 && (
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
+              <div className="max-w-sm w-full rounded-xl border border-purple-500/30 bg-slate-900/85 backdrop-blur-sm p-5 shadow-xl">
+                <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-purple-400" />
+                  Start here
+                </h3>
+                <ol className="space-y-2.5">
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                      1
+                    </span>
+                    <span className="text-xs text-slate-300 leading-relaxed">
+                      {isTouchDevice ? (
+                        <>
+                          <Hand className="w-3 h-3 inline mr-1 text-purple-400" />
+                          Tap any trait in the sidebar to drop it here.
+                        </>
+                      ) : (
+                        <>
+                          <MousePointer2 className="w-3 h-3 inline mr-1 text-purple-400" />
+                          Drag a trait from the sidebar onto this canvas.
+                        </>
+                      )}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                      2
+                    </span>
+                    <span className="text-xs text-slate-300 leading-relaxed">
+                      Drag between the small handles on two nodes to connect them.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
+                      3
+                    </span>
+                    <span className="text-xs text-slate-300 leading-relaxed">
+                      Press <span className="text-white font-medium">{modeConfig.generateButtonText}</span> at the top
+                      when you're ready.
+                    </span>
+                  </li>
+                </ol>
+                <p className="text-[11px] text-slate-500 mt-3">
+                  This tip disappears once you add your first node. Reopen the guide any time with Help.
+                </p>
+              </div>
+            </div>
+          )}
           <div className="h-full" ref={reactFlowWrapper}>
             {/* Add error handling wrapper */}
             <ErrorBoundary
@@ -2754,8 +2947,14 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         />
       )}
 
+      {/* Educational mode gets a biology readout instead of the life-sim game.
+          Fun and Research modes keep the original simulation. */}
+      {showSimulation && generatedLife && mode === "educational" && (
+        <GenomeReportPanel lifeData={generatedLife} nodes={nodes} onClose={handleCloseSimulation} />
+      )}
+
       {/* Life Simulation */}
-      {showSimulation && generatedLife && (
+      {showSimulation && generatedLife && mode !== "educational" && (
         <LifeSimulationPanel
           lifeData={generatedLife}
           onClose={handleCloseSimulation}
