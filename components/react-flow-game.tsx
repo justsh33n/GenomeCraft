@@ -2,7 +2,7 @@
 
 import React from "react"
 
-import { useEffect, useState, useCallback, useRef } from "react"
+import { useEffect, useState, useCallback, useRef, useMemo } from "react"
 // Use a simpler approach for time formatting to avoid potential loading issues
 import {
   addEdge,
@@ -56,6 +56,9 @@ import LifeSimulationPanel from "./life-simulation-panel"
 import SubscriptionModal from "./subscription-modal"
 import ShopPanel from "./shop-panel"
 import CoinBalance from "./coin-balance"
+import ModeSwitcher from "./mode-switcher"
+import { useProfile } from "@/hooks/use-profile"
+import { getCatalogItem, getItemTraits, MODE_LABELS, type GameMode } from "@/lib/shop-catalog"
 import AchievementsPanel from "./achievements-panel"
 import TemplatePanel from "./template-panel"
 import PremiumDemoControls from "./premium-demo-controls"
@@ -166,10 +169,18 @@ const additionalTraits = {
 }
 
 interface ReactFlowGameProps {
-  mode: "scientist" | "fun" | "educational"
+  mode: GameMode
+  onSwitchMode?: (mode: GameMode) => void
 }
 
-export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
+// Traits an owned shop item puts on the canvas. Older Fun items use the local list, newer ones use the shared catalog.
+function traitsForItem(itemId: string) {
+  const traits = (additionalTraits as Record<string, any[]>)[itemId] ?? getItemTraits(itemId)
+  const type = getCatalogItem(itemId)?.nodeType ?? "geneticNode"
+  return traits.map((trait: any) => ({ ...trait, type }))
+}
+
+export default function ReactFlowGame({ mode, onSwitchMode }: ReactFlowGameProps) {
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
@@ -205,16 +216,29 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false)
   const [showShopPanel, setShowShopPanel] = useState(false)
   const [shopLastUpdated, setShopLastUpdated] = useState<Date>(new Date())
-  const [purchasedTraits, setPurchasedTraits] = useState<
-    Array<{
-      id: string
-      label: string
-      description: string
-      type: string
-      value?: number | string
-      options?: string[]
-    }>
-  >([])
+  // Coins, level and owned items live on the server, tied to this browser, so they survive refreshes and mode switches.
+  const { data: profileData, saveProgress, purchase } = useProfile()
+  const profileHydrated = useRef(false)
+  const ownedItemIds = useMemo(() => (profileData?.items ?? []).map((item) => item.itemId), [profileData])
+  const purchasedTraits = useMemo(() => {
+    const seen = new Set<string>()
+    return ownedItemIds
+      .flatMap((itemId) => traitsForItem(itemId))
+      .filter((trait) => (seen.has(trait.id) ? false : (seen.add(trait.id), true)))
+  }, [ownedItemIds])
+
+  useEffect(() => {
+    if (!profileData || profileHydrated.current) return
+    profileHydrated.current = true
+    setUserCoins(profileData.profile.coins)
+    setUserXp(profileData.profile.xp)
+    setUserLevel(profileData.profile.level)
+  }, [profileData])
+
+  useEffect(() => {
+    if (!profileHydrated.current) return
+    saveProgress({ coins: userCoins, xp: userXp, level: userLevel })
+  }, [userCoins, userXp, userLevel, saveProgress])
 
   const [showAchievementsPanel, setShowAchievementsPanel] = useState(false)
   const [achievements, setAchievements] = useState<string[]>([])
@@ -303,7 +327,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           description: "Professional-grade genetic modeling with scientific accuracy",
           showCoins: false,
           showAchievements: false,
-          showShop: false,
+          showShop: true,
           generateButtonText: "Generate Scientific Model",
           generateButtonIcon: <Microscope className="w-4 h-4 mr-2" />,
         }
@@ -316,7 +340,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           description: "Learn genetics through hands-on experimentation",
           showCoins: false,
           showAchievements: true,
-          showShop: false,
+          showShop: true,
           generateButtonText: "Create Learning Example",
           generateButtonIcon: <GraduationCap className="w-4 h-4 mr-2" />,
         }
@@ -1378,7 +1402,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const handleUseShopItem = useCallback(
     (itemId: string, nodeType: string) => {
       // Get the traits associated with this item
-      const traits = additionalTraits[itemId as keyof typeof additionalTraits]
+      const traits = traitsForItem(itemId)
 
       if (!traits || !traits.length) {
         toast({
@@ -1949,12 +1973,16 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         description,
       })
     } else {
+      // Research and Educational pay a smaller flat reward so coins can be earned in every mode.
+      const modeReward = (mode === "scientist" ? 25 : 15) + nodes.length * 3
+      setUserCoins((prev) => prev + modeReward)
       toast({
         title: mode === "scientist" ? "Scientific Model Generated!" : "Learning Example Created!",
-        description:
+        description: `${
           mode === "scientist"
-            ? "Your genetic model has been generated with scientific accuracy"
-            : "Your educational example is ready for analysis",
+            ? "Your genetic model has been generated with scientific accuracy."
+            : "Your educational example is ready for analysis."
+        } You earned ${modeReward} coins.`,
       })
     }
 
@@ -2033,30 +2061,22 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     }
   }
 
-  const handlePurchase = (cost: number, itemId: string) => {
-    setUserCoins((prev) => prev - cost)
-
-    // Add the purchased traits to the purchasedTraits state
-    const traits = additionalTraits[itemId as keyof typeof additionalTraits]
-    if (traits && traits.length > 0) {
-      // Determine the node type based on the item ID
-      let nodeType = "geneticNode"
-      if (itemId === "rare-environments") nodeType = "environmentNode"
-      if (itemId === "advanced-psychology") nodeType = "psychologicalNode"
-
-      // Add each trait with its type
-      const newTraits = traits.map((trait) => ({
-        ...trait,
-        type: nodeType,
-      }))
-
-      setPurchasedTraits((prev) => [...prev, ...newTraits])
+  // The server checks the price and your balance, so a purchase can't be faked from the browser.
+  const handleBuy = async (itemId: string) => {
+    const result = await purchase(itemId)
+    if (!result.ok) {
+      if (result.coins !== undefined) setUserCoins(result.coins)
+      toast({ title: "Purchase failed", description: result.error, variant: "destructive" })
+      return false
     }
-
-    toast({
-      title: "Purchase Successful",
-      description: "You've unlocked new traits! Find them in the 'Bought Traits' tab.",
-    })
+    setUserCoins(result.coins)
+    if (!result.alreadyOwned) {
+      toast({
+        title: "Purchase Successful",
+        description: "Saved to your profile. You can use it in any mode.",
+      })
+    }
+    return true
   }
 
   // Check if shop needs to be refreshed (once per day)
@@ -2122,12 +2142,15 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         <div className="topbar-row spread gap-3 sm:gap-6">
           {/* Mode indicator */}
           <div className="flex items-center gap-3">
-            <div
-              className={`w-8 h-8 rounded-full bg-gradient-to-br ${modeConfig.color} flex items-center justify-center text-sm font-bold text-white shadow-sm`}
-              title={mode === "scientist" ? "Research Mode: Scientific-grade genetic modeling" : modeConfig.description}
-            >
-              {modeConfig.icon}
-            </div>
+            <ModeSwitcher
+              mode={mode}
+              gradient={modeConfig.color}
+              icon={modeConfig.icon}
+              onSwitch={(next) => {
+                saveProgress({ coins: userCoins, xp: userXp, level: userLevel })
+                onSwitchMode?.(next)
+              }}
+            />
             <div className="hidden sm:flex flex-col">
               <span className="text-xs text-white/80">{modeConfig.title}</span>
               <span className="hidden sm:block text-xs text-slate-400">
@@ -3023,11 +3046,13 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         />
       )}
 
-      {/* Shop Panel - only show in fun mode */}
+      {/* Shop Panel - every mode has a shop, and owned items work in all modes */}
       {showShopPanel && modeConfig.showShop && (
         <ShopPanel
           coins={userCoins}
-          onPurchase={handlePurchase}
+          mode={mode}
+          ownedItemIds={ownedItemIds}
+          onBuy={handleBuy}
           onClose={() => setShowShopPanel(false)}
           refreshTime={`Refreshes in ${shopRefreshTime}`}
           onUseItem={handleUseShopItem}

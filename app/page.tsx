@@ -50,7 +50,9 @@ export default function Home() {
         {showModeSelection && <ModeSelection key="mode-selection" onModeSelect={handleModeSelect} />}
       </AnimatePresence>
 
-      {selectedMode && tutorial !== "first" && <ReactFlowGame mode={selectedMode} />}
+      {selectedMode && tutorial !== "first" && (
+        <ReactFlowGame key={selectedMode} mode={selectedMode} onSwitchMode={handleModeSelect} />
+      )}
 
       {tutorial !== "off" && selectedMode && (
         <MobileTutorial key={selectedMode} mode={selectedMode} variant={tutorial} onDone={() => setTutorial("off")} />

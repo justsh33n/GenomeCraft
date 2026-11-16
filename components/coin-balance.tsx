@@ -68,10 +68,22 @@ export default function CoinBalance({ coins, mode, bonusPercent = 0 }: CoinBalan
             <p className="mt-3 text-xs text-slate-400">Spend coins on traits and boosts in the Shop.</p>
           </>
         ) : (
-          <p className="text-sm leading-relaxed text-slate-300">
-            Coins and the DNA Shop are part of Fun Mode. Switch to Fun Mode to earn coins by generating lives,
-            completing objectives and leveling up, then spend them on traits and boosts.
-          </p>
+          <>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">How to earn more</p>
+            <ul className="space-y-2">
+              <li className="flex items-start gap-2 text-sm text-slate-200">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" aria-hidden="true" />
+                <span>{mode === "scientist" ? "Generate a scientific model" : "Create a learning example"}</span>
+              </li>
+              <li className="flex items-start gap-2 text-sm text-slate-200">
+                <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" aria-hidden="true" />
+                <span>Play Fun Mode for bigger rewards</span>
+              </li>
+            </ul>
+            <p className="mt-3 text-xs text-slate-400">
+              Your coins are shared across every mode. Spend them in the Shop, which has packs for each mode.
+            </p>
+          </>
         )}
       </PopoverContent>
     </Popover>
