@@ -5,7 +5,7 @@ import { AnimatePresence } from "framer-motion"
 import ReactFlowGame from "@/components/react-flow-game"
 import WelcomePopup from "@/components/welcome-popup"
 import ModeSelection from "@/components/mode-selection"
-import MobileTutorial, { MOBILE_TUTORIAL_EVENT, MOBILE_TUTORIAL_KEY } from "@/components/mobile-tutorial"
+import MobileTutorial, { MOBILE_TUTORIAL_EVENT, mobileTutorialKey } from "@/components/mobile-tutorial"
 import { useDevice } from "@/hooks/use-device"
 
 type Mode = "scientist" | "fun" | "educational"
@@ -27,12 +27,12 @@ export default function Home() {
     setSelectedMode(mode)
     setShowModeSelection(false)
 
-    // Phones and tablets get a short guide once, before the game's own tutorials start.
+    // Phones get a short guide for the chosen mode once, in place of the desktop tutorials.
     let seen = false
     try {
-      seen = localStorage.getItem(MOBILE_TUTORIAL_KEY) === "true"
+      seen = localStorage.getItem(mobileTutorialKey(mode)) === "true"
     } catch {}
-    if (device !== "desktop" && !seen) setTutorial("first")
+    if (device === "mobile" && !seen) setTutorial("first")
   }
 
   // The game's phone-guide button asks for a replay through this event.
@@ -52,7 +52,9 @@ export default function Home() {
 
       {selectedMode && tutorial !== "first" && <ReactFlowGame mode={selectedMode} />}
 
-      {tutorial !== "off" && <MobileTutorial variant={tutorial} onDone={() => setTutorial("off")} />}
+      {tutorial !== "off" && selectedMode && (
+        <MobileTutorial key={selectedMode} mode={selectedMode} variant={tutorial} onDone={() => setTutorial("off")} />
+      )}
     </div>
   )
 }

@@ -61,6 +61,7 @@ import PremiumDemoControls from "./premium-demo-controls"
 import PremiumStatusOverlay from "./premium-status-overlay"
 import ResearchTutorialModal from "./research-tutorial-modal"
 import TutorialModal from "./tutorial-modal"
+import { MOBILE_TUTORIAL_EVENT } from "./mobile-tutorial"
 import InteractiveResearchTutorial from "./interactive-research-tutorial"
 import EducationalLearningPanel from "./educational-learning-panel"
 import EducationalWelcomeModal from "./educational-welcome-modal"
@@ -374,7 +375,9 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     // Check if user has completed tutorial for this mode
     const tutorialKey = `genomecraft_tutorial_completed_${mode}`
     const completed = localStorage.getItem(tutorialKey) === 'true'
-    setHasCompletedTutorial(completed)
+    // Phones get the short phone guide instead of the desktop tutorials, so there is nothing to nag about
+    const onPhone = window.matchMedia("(max-width: 767px)").matches
+    setHasCompletedTutorial(completed || onPhone)
     
     // Load educational progress from localStorage
     if (mode === "educational") {
@@ -400,7 +403,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     }
     
     // Show educational welcome modal on first visit
-    if (mode === "educational" && !completed) {
+    if (mode === "educational" && !completed && !onPhone) {
       const timer = setTimeout(() => {
         setShowEducationalWelcome(true)
       }, 800)
@@ -430,6 +433,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   }
   
   const handleReplayTutorial = () => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      window.dispatchEvent(new Event(MOBILE_TUTORIAL_EVENT))
+      return
+    }
     setShowTutorial(true)
   }
 
@@ -746,10 +753,12 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         const tutorialSkipped = localStorage.getItem('research-tutorial-skipped') === 'true'
         const hasSeenTutorial = tutorialCompleted || interactiveTutorialCompleted || tutorialSkipped
         
-        setHasSeenResearchTutorial(hasSeenTutorial)
+        // Phones use the short phone guide instead of the interactive research tutorial
+        const onPhone = window.matchMedia("(max-width: 767px)").matches
+        setHasSeenResearchTutorial(hasSeenTutorial || onPhone)
         
         // Show tutorial if user hasn't seen it yet
-        if (!hasSeenTutorial) {
+        if (!hasSeenTutorial && !onPhone) {
           // Show welcome overlay instead of direct tutorial
           setTimeout(() => {
             setShowResearchWelcome(true)
@@ -2190,7 +2199,13 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                     ? "bg-gradient-to-r from-blue-600/70 to-cyan-600/70 border-blue-400/50 hover:from-blue-600/80 hover:to-cyan-600/80 animate-pulse" 
                     : "bg-slate-800/70 border-slate-700 hover:bg-slate-700"
                 }`}
-                onClick={() => setShowInteractiveResearchTutorial(true)}
+                onClick={() => {
+                  if (window.matchMedia("(max-width: 767px)").matches) {
+                    window.dispatchEvent(new Event(MOBILE_TUTORIAL_EVENT))
+                    return
+                  }
+                  setShowInteractiveResearchTutorial(true)
+                }}
                 title={hasSeenResearchTutorial ? "Replay research mode tutorial" : "Start research mode tutorial"}
               >
                 <BookOpen className={`w-4 h-4 mr-0 sm:mr-2 ${
@@ -3066,7 +3081,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       )}
 
       {/* Research Mode Welcome Overlay */}
-      {mode === "scientist" && showResearchWelcome && (
+      {mode === "scientist" && showResearchWelcome && !isMobile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="relative w-full max-w-md bg-gradient-to-br from-slate-900 via-blue-900/20 to-slate-900 rounded-2xl border border-blue-500/30 shadow-2xl shadow-blue-500/20 p-6">
             <div className="text-center">
