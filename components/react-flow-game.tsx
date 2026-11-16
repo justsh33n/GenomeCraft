@@ -55,6 +55,7 @@ import LifeGenerationPanel from "./life-generation-panel"
 import LifeSimulationPanel from "./life-simulation-panel"
 import SubscriptionModal from "./subscription-modal"
 import ShopPanel from "./shop-panel"
+import CoinBalance from "./coin-balance"
 import AchievementsPanel from "./achievements-panel"
 import TemplatePanel from "./template-panel"
 import PremiumDemoControls from "./premium-demo-controls"
@@ -2174,15 +2175,15 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               <div className="h-8 w-px bg-purple-500/20 hidden sm:block"></div>
 
               {/* Coins */}
-              <div className="flex items-center gap-1.5" data-tutorial="coins">
-                <Coins className="w-4 h-4 text-yellow-400" />
-                <span className="text-sm font-medium text-white">{userCoins}</span>
-                {multiplier > 1.0 && (
-                  <span className="hidden sm:inline text-xs text-green-400 ml-1">(+{Math.floor((multiplier - 1) * 100)}%)</span>
-                )}
-              </div>
+              <CoinBalance
+                coins={userCoins}
+                mode={mode}
+                bonusPercent={multiplier > 1.0 ? Math.floor((multiplier - 1) * 100) : 0}
+              />
             </>
           )}
+
+          {!modeConfig.showCoins && <CoinBalance coins={userCoins} mode={mode} />}
         </div>
 
         {/* Action buttons - organized in two rows */}
@@ -2864,8 +2865,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           {/* First-run guidance. Shown only while the canvas is empty and
               pointer-events are disabled so it never blocks the canvas. */}
           {nodes.length === 0 && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
-              <div className="max-w-sm w-full rounded-xl border border-purple-500/30 bg-slate-900/85 backdrop-blur-sm p-5 shadow-xl">
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pb-48 md:pb-4 pointer-events-none">
+              <div className="max-w-sm w-full rounded-xl border border-purple-500/30 bg-slate-900/85 backdrop-blur-sm p-4 md:p-5 shadow-xl">
                 <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-400" />
                   Start here
