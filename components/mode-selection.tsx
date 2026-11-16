@@ -77,14 +77,14 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center p-0 sm:p-4 bg-slate-950 sm:bg-black/60 sm:backdrop-blur-sm"
     >
       <motion.div
-        initial={{ scale: 0.9, y: 20 }}
+        initial={{ scale: 0.95, y: 12 }}
         animate={{ scale: 1, y: 0 }}
-        exit={{ scale: 0.9, y: 20 }}
+        exit={{ opacity: 0 }}
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-        className="relative w-full max-w-6xl rounded-2xl overflow-hidden"
+        className="relative w-full sm:max-w-6xl h-full sm:h-auto rounded-none sm:rounded-2xl overflow-hidden"
       >
         {/* Animated background */}
         <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-purple-900/50 to-slate-900">
@@ -96,7 +96,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
         </div>
 
         {/* Content */}
-        <div className="relative p-4 sm:p-6 lg:p-8 max-h-[95dvh] overflow-y-auto overscroll-contain">
+        <div className="relative h-full sm:h-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-0 sm:p-6 lg:p-8 sm:max-h-[95dvh] overflow-y-auto overscroll-contain">
           {/* Header */}
           <div className="text-center mb-5 sm:mb-8">
             <motion.div
@@ -130,7 +130,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.5 }}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8"
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-6 mb-4 sm:mb-8"
           >
             {modes.map((mode, index) => (
               <motion.div
@@ -138,7 +138,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.6 + index * 0.1 }}
-                className={`relative p-4 sm:p-6 rounded-xl border ${mode.borderColor} bg-gradient-to-br ${mode.bgColor} backdrop-blur-md cursor-pointer transition-all duration-300 lg:hover:scale-105 hover:shadow-xl ${
+                className={`group relative p-4 sm:p-6 rounded-xl border ${mode.borderColor} bg-gradient-to-br ${mode.bgColor} sm:backdrop-blur-md cursor-pointer transition-all duration-300 lg:hover:scale-105 hover:shadow-xl ${
                   selectedMode === mode.id ? "ring-2 ring-white/50 lg:scale-105" : ""
                 }`}
                 onClick={() => setSelectedMode(mode.id)}
@@ -154,22 +154,26 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
                   </motion.div>
                 )}
 
-                {/* Icon */}
-                <div
-                  className={`w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-br ${mode.color} flex items-center justify-center mb-3 sm:mb-4 text-white shadow-lg`}
-                >
-                  {mode.icon}
+                {/* Icon (beside the title on phones, above it on larger screens) */}
+                <div className="flex items-center gap-3 sm:block">
+                  <div
+                    className={`w-12 h-12 sm:w-16 sm:h-16 flex-shrink-0 rounded-xl bg-gradient-to-br ${mode.color} flex items-center justify-center sm:mb-4 text-white shadow-lg`}
+                  >
+                    {mode.icon}
+                  </div>
+                  <div>
+                    <h3 className="text-lg sm:text-xl font-bold text-white mb-0.5 sm:mb-1">{mode.title}</h3>
+                    <p className="text-sm text-purple-200/80 sm:mb-3">{mode.subtitle}</p>
+                  </div>
                 </div>
 
-                {/* Title and subtitle */}
-                <h3 className="text-xl font-bold text-white mb-1">{mode.title}</h3>
-                <p className="text-sm text-purple-200/80 mb-3">{mode.subtitle}</p>
-
                 {/* Description */}
-                <p className="text-sm text-purple-100/70 mb-4 leading-relaxed">{mode.description}</p>
+                <p className="text-sm text-purple-100/70 mt-3 sm:mt-0 mb-0 sm:mb-4 leading-relaxed line-clamp-3 sm:line-clamp-none">
+                  {mode.description}
+                </p>
 
-                {/* Features */}
-                <div className="space-y-2">
+                {/* Features (hidden on phones to keep the list short) */}
+                <div className="hidden sm:block space-y-2">
                   {mode.features.map((feature, featureIndex) => (
                     <div key={featureIndex} className="flex items-start gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-white/60 mt-2 flex-shrink-0"></div>
@@ -179,7 +183,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
                 </div>
 
                 {/* Hover effect */}
-                <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-white/5 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-300"></div>
+                <div className="pointer-events-none absolute inset-0 rounded-xl bg-gradient-to-br from-white/5 to-transparent opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300"></div>
               </motion.div>
             ))}
           </motion.div>
@@ -189,7 +193,7 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.9 }}
-            className="flex justify-center sticky bottom-0 -mx-4 px-4 py-3 bg-slate-900/90 backdrop-blur sm:static sm:mx-0 sm:px-0 sm:py-0 sm:bg-transparent sm:backdrop-blur-none"
+            className="flex justify-center sticky bottom-0 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-900 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:bg-transparent"
           >
             <Button
               onClick={() => selectedMode && onModeSelect(selectedMode)}
@@ -212,14 +216,14 @@ export default function ModeSelection({ onModeSelect }: ModeSelectionProps) {
           </motion.div>
 
           {/* Additional info */}
-          <div className="text-center mt-6">
+          <div className="hidden sm:block text-center mt-6">
             <p className="text-xs text-purple-200/60">You can change modes later in the settings menu</p>
           </div>
         </div>
 
         {/* Decorative elements */}
-        <div className="absolute top-10 left-10 w-20 h-20 rounded-full bg-gradient-to-r from-blue-500/20 to-cyan-500/20 blur-xl"></div>
-        <div className="absolute bottom-10 right-10 w-20 h-20 rounded-full bg-gradient-to-r from-green-500/20 to-emerald-500/20 blur-xl"></div>
+        <div className="hidden sm:block absolute top-10 left-10 w-20 h-20 rounded-full bg-gradient-to-r from-blue-500/20 to-cyan-500/20 blur-xl"></div>
+        <div className="hidden sm:block absolute bottom-10 right-10 w-20 h-20 rounded-full bg-gradient-to-r from-green-500/20 to-emerald-500/20 blur-xl"></div>
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full bg-gradient-to-r from-purple-500/10 to-fuchsia-500/10 blur-3xl"></div>
       </motion.div>
     </motion.div>

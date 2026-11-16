@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { X, Dna, Brain, Leaf, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { hasSeenWelcome, markWelcomeAsSeen } from "@/lib/welcome-state"
+import { useDevice } from "@/hooks/use-device"
 
 interface WelcomePopupProps {
   onComplete: () => void
@@ -12,6 +13,7 @@ interface WelcomePopupProps {
 
 export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const lite = useDevice().device !== "desktop"
 
   useEffect(() => {
     // Always show welcome screen on fresh session
@@ -35,20 +37,26 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center p-0 sm:p-4 bg-slate-950 sm:bg-black/60 sm:backdrop-blur-sm"
           onClick={handleClose}
         >
           <motion.div
-            initial={{ scale: 0.9, y: 20 }}
+            initial={lite ? false : { scale: 0.9, y: 20 }}
             animate={{ scale: 1, y: 0 }}
-            exit={{ scale: 0.9, y: 20 }}
+            exit={lite ? { opacity: 0 } : { scale: 0.9, y: 20 }}
             transition={{ type: "spring", damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-2xl overflow-hidden rounded-2xl"
+            className="relative w-full sm:max-w-2xl h-full sm:h-auto overflow-hidden rounded-none sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Animated background */}
+            {/* Animated background (static gradient on phones and tablets to keep it smooth) */}
             <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-purple-900/80 to-slate-900">
-              <div className="absolute inset-0">
+              {lite && (
+                <div
+                  aria-hidden
+                  className="absolute inset-0 bg-[radial-gradient(circle_at_85%_5%,rgba(168,85,247,0.35),transparent_45%),radial-gradient(circle_at_10%_95%,rgba(217,70,239,0.3),transparent_45%)]"
+                />
+              )}
+              <div className={lite ? "hidden" : "absolute inset-0"}>
                 <motion.div
                   className="absolute -top-40 -right-40 w-96 h-96 bg-purple-500 rounded-full blur-3xl"
                   animate={{
@@ -75,7 +83,7 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
                 />
               </div>
               {/* Floating particles */}
-              {[...Array(15)].map((_, i) => (
+              {(lite ? [] : [...Array(15)]).map((_, i) => (
                 <motion.div
                   key={i}
                   className="absolute w-1 h-1 bg-white rounded-full"
@@ -97,11 +105,13 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
             </div>
 
             {/* Content */}
-            <div className="relative p-5 sm:p-8 max-h-[92dvh] overflow-y-auto overscroll-contain">
+            <div className="relative h-full sm:h-auto p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-8 sm:max-h-[92dvh] overflow-y-auto overscroll-contain flex flex-col">
+              <div className="my-auto">
               {/* Close button */}
               <button
                 onClick={handleClose}
-                className="absolute top-4 right-4 p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                aria-label="Close welcome"
+                className="absolute top-[max(1rem,env(safe-area-inset-top))] right-4 p-2 sm:p-1 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
               >
                 <X size={20} />
               </button>
@@ -203,11 +213,12 @@ export default function WelcomePopup({ onComplete }: WelcomePopupProps) {
                   Start Creating
                 </Button>
               </motion.div>
+              </div>
             </div>
 
             {/* Decorative elements */}
-            <div className="absolute top-10 left-10 w-20 h-20 rounded-full bg-gradient-to-r from-purple-500/20 to-fuchsia-500/20 blur-xl w-full sm:w-auto"></div>
-            <div className="absolute bottom-10 right-10 w-20 h-20 rounded-full bg-gradient-to-r from-fuchsia-500/20 to-pink-500/20 blur-xl w-full sm:w-auto"></div>
+            <div className="absolute top-10 left-10 w-20 h-20 rounded-full bg-gradient-to-r from-purple-500/20 to-fuchsia-500/20 blur-xl hidden sm:block"></div>
+            <div className="absolute bottom-10 right-10 w-20 h-20 rounded-full bg-gradient-to-r from-fuchsia-500/20 to-pink-500/20 blur-xl hidden sm:block"></div>
           </motion.div>
         </motion.div>
       )}

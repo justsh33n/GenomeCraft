@@ -21,10 +21,14 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { motion } from "framer-motion"
 import { useToast } from "@/hooks/use-toast"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import ModeShop from "@/components/mode-shop"
+import { MODE_LABELS, type GameMode } from "@/lib/shop-catalog"
 
 interface ShopPanelProps {
   coins: number
-  onPurchase: (cost: number, itemId: string) => void
+  mode: GameMode
+  ownedItemIds: string[]
+  onBuy: (itemId: string) => Promise<boolean> | void
   onClose: () => void
   refreshTime: string
   onUseItem?: (itemId: string, itemType: string) => void
@@ -291,8 +295,18 @@ const additionalTraits = {
   ],
 }
 
-export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onUseItem = () => {} }: ShopPanelProps) {
-  const [purchasedItems, setPurchasedItems] = useState<string[]>([])
+const SHOP_ORDER: GameMode[] = ["fun", "scientist", "educational"]
+
+export default function ShopPanel({
+  coins,
+  mode,
+  ownedItemIds: purchasedItems,
+  onBuy,
+  onClose,
+  refreshTime,
+  onUseItem = () => {},
+}: ShopPanelProps) {
+  const [activeShop, setActiveShop] = useState<GameMode>(mode)
   const { toast } = useToast()
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false)
 
@@ -307,14 +321,7 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
 
   const handlePurchase = (itemId: string, cost: number) => {
     if (coins >= cost) {
-      onPurchase(cost, itemId)
-      setPurchasedItems([...purchasedItems, itemId])
-
-      toast({
-        title: "Purchase Successful",
-        description: "You've unlocked a new item!",
-        variant: "success",
-      })
+      void onBuy(itemId)
     } else {
       toast({
         title: "Insufficient Coins",
@@ -384,6 +391,35 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
           </div>
         </div>
 
+        <div role="tablist" aria-label="Choose a shop" className="grid grid-cols-3 gap-1 border-b border-purple-500/20 p-2">
+          {SHOP_ORDER.map((shop) => (
+            <button
+              key={shop}
+              type="button"
+              role="tab"
+              aria-selected={activeShop === shop}
+              onClick={() => setActiveShop(shop)}
+              className={`rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                activeShop === shop ? "bg-purple-600 text-white" : "bg-slate-800/70 text-slate-300 hover:bg-slate-800"
+              }`}
+            >
+              {MODE_LABELS[shop].shop}
+            </button>
+          ))}
+        </div>
+
+        {activeShop !== "fun" ? (
+          <ModeShop
+            shop={activeShop}
+            coins={coins}
+            ownedItemIds={purchasedItems}
+            onBuy={(itemId) => void onBuy(itemId)}
+            onUse={(itemId, nodeType) => {
+              onUseItem(itemId, nodeType)
+              onClose()
+            }}
+          />
+        ) : (
         <Tabs defaultValue="traits" className="flex-1 flex flex-col overflow-hidden">
           <div className="px-4 pt-4">
             <TabsList className="grid grid-cols-3 bg-slate-800/70">
@@ -767,8 +803,7 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
                               if (item.premium) {
                                 handlePremiumPurchase(item.id)
                               } else if (coins >= item.cost) {
-                                onPurchase(item.cost, item.id)
-                                setPurchasedItems((prev) => [...prev, item.id])
+                                handlePurchase(item.id, item.cost)
                               }
                             }}
                             disabled={purchasedItems.includes(item.id) || (!item.premium && coins < item.cost)}
@@ -797,9 +832,10 @@ export default function ShopPanel({ coins, onPurchase, onClose, refreshTime, onU
             </ScrollArea>
           </div>
         </Tabs>
+        )}
 
         <div className="p-4 border-t border-purple-500/20 flex justify-between items-center">
-          <div className="text-xs text-slate-400">Earn more coins by creating lives and completing achievements</div>
+          <div className="text-xs text-slate-400">Coins and items are shared across every mode</div>
           <Button onClick={onClose} className="bg-slate-800 border-slate-700 hover:bg-slate-700">
             Close
           </Button>

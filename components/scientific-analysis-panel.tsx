@@ -446,31 +446,35 @@ export default function ScientificAnalysisPanel({ lifeData, onClose, onSimulate 
 
   return (
     <motion.div
-      className="absolute inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50"
+      className="absolute inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center z-50 p-2 sm:p-0"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
       <motion.div
-        className="bg-slate-900 border border-blue-500/30 rounded-lg shadow-xl w-full max-w-7xl max-h-[99vh] flex flex-col"
+        className="bg-slate-900 border border-blue-500/30 rounded-lg shadow-xl w-full max-w-7xl max-h-full sm:max-h-[99vh] flex flex-col min-w-0 overflow-hidden"
         initial={{ scale: 0.9, y: 20 }}
         animate={{ scale: 1, y: 0 }}
         transition={{ type: "spring", damping: 20, stiffness: 300 }}
       >
-        <div className="p-4 border-b border-blue-500/20 flex justify-between items-center">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-cyan-600 flex items-center justify-center">
+        <div className="p-3 sm:p-4 border-b border-blue-500/20 flex justify-between items-start sm:items-center gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-full bg-gradient-to-br from-blue-600 to-cyan-600 flex items-center justify-center">
               <Microscope className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <h2 className="text-lg font-semibold text-white">Genetic Analysis Platform</h2>
-              <p className="text-sm text-slate-400">Research-Grade Genomic Assessment</p>
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-semibold text-white leading-tight">Genetic Analysis Platform</h2>
+              <p className="text-xs sm:text-sm text-slate-400">Research-Grade Genomic Assessment</p>
             </div>
-            <Badge variant="outline" className="bg-blue-900/30 border-blue-500/50 text-blue-300">
+            <Badge variant="outline" className="hidden md:inline-flex shrink-0 bg-blue-900/30 border-blue-500/50 text-blue-300">
               v2.1.3 | Build 2024.1
             </Badge>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-full hover:bg-slate-800/50">
+          <button
+            onClick={onClose}
+            aria-label="Close analysis"
+            className="shrink-0 text-slate-400 hover:text-white p-1.5 rounded-full hover:bg-slate-800/50"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -496,23 +500,23 @@ export default function ScientificAnalysisPanel({ lifeData, onClose, onSimulate 
 
         <div className="flex-1 overflow-hidden">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
-            <TabsList className="mx-4 mt-4 bg-slate-800/70 grid grid-cols-6">
-              <TabsTrigger value="overview" className="text-xs">
+            <TabsList className="mx-3 sm:mx-4 mt-3 sm:mt-4 bg-slate-800/70 flex sm:grid sm:grid-cols-6 w-auto justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <TabsTrigger value="overview" className="text-xs shrink-0 px-3">
                 Overview
               </TabsTrigger>
-              <TabsTrigger value="genetics" className="text-xs">
+              <TabsTrigger value="genetics" className="text-xs shrink-0 px-3">
                 Genetics
               </TabsTrigger>
-              <TabsTrigger value="environment" className="text-xs">
+              <TabsTrigger value="environment" className="text-xs shrink-0 px-3">
                 Environment
               </TabsTrigger>
-              <TabsTrigger value="statistics" className="text-xs">
+              <TabsTrigger value="statistics" className="text-xs shrink-0 px-3">
                 Statistics
               </TabsTrigger>
-              <TabsTrigger value="population" className="text-xs">
+              <TabsTrigger value="population" className="text-xs shrink-0 px-3">
                 Population
               </TabsTrigger>
-              <TabsTrigger value="references" className="text-xs">
+              <TabsTrigger value="references" className="text-xs shrink-0 px-3">
                 References
               </TabsTrigger>
             </TabsList>
@@ -2120,12 +2124,12 @@ export default function ScientificAnalysisPanel({ lifeData, onClose, onSimulate 
           </Tabs>
         </div>
 
-        <div className="p-4 border-t border-blue-500/20 flex justify-between items-center">
+        <div className="p-3 sm:p-4 border-t border-blue-500/20 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <div className="text-xs text-slate-400">
             Analysis complete • {intelligenceTraitData.variants.length + heightTraitData.variants.length + 847} variants
             processed • Research-grade accuracy
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-2 sm:gap-3 [&>button]:flex-1 sm:[&>button]:flex-none [&>button]:px-3 [&>button]:text-xs sm:[&>button]:text-sm">
             <Button
               variant="outline"
               onClick={handleExportReport}

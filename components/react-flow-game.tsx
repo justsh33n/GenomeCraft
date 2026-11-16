@@ -2,7 +2,7 @@
 
 import React from "react"
 
-import { useEffect, useState, useCallback, useRef } from "react"
+import { useEffect, useState, useCallback, useRef, useMemo } from "react"
 // Use a simpler approach for time formatting to avoid potential loading issues
 import {
   addEdge,
@@ -55,12 +55,17 @@ import LifeGenerationPanel from "./life-generation-panel"
 import LifeSimulationPanel from "./life-simulation-panel"
 import SubscriptionModal from "./subscription-modal"
 import ShopPanel from "./shop-panel"
+import CoinBalance from "./coin-balance"
+import ModeSwitcher from "./mode-switcher"
+import { useProfile } from "@/hooks/use-profile"
+import { getCatalogItem, getItemTraits, MODE_LABELS, type GameMode } from "@/lib/shop-catalog"
 import AchievementsPanel from "./achievements-panel"
 import TemplatePanel from "./template-panel"
 import PremiumDemoControls from "./premium-demo-controls"
 import PremiumStatusOverlay from "./premium-status-overlay"
 import ResearchTutorialModal from "./research-tutorial-modal"
 import TutorialModal from "./tutorial-modal"
+import { MOBILE_TUTORIAL_EVENT } from "./mobile-tutorial"
 import InteractiveResearchTutorial from "./interactive-research-tutorial"
 import EducationalLearningPanel from "./educational-learning-panel"
 import EducationalWelcomeModal from "./educational-welcome-modal"
@@ -164,10 +169,18 @@ const additionalTraits = {
 }
 
 interface ReactFlowGameProps {
-  mode: "scientist" | "fun" | "educational"
+  mode: GameMode
+  onSwitchMode?: (mode: GameMode) => void
 }
 
-export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
+// Traits an owned shop item puts on the canvas. Older Fun items use the local list, newer ones use the shared catalog.
+function traitsForItem(itemId: string) {
+  const traits = (additionalTraits as Record<string, any[]>)[itemId] ?? getItemTraits(itemId)
+  const type = getCatalogItem(itemId)?.nodeType ?? "geneticNode"
+  return traits.map((trait: any) => ({ ...trait, type }))
+}
+
+export default function ReactFlowGame({ mode, onSwitchMode }: ReactFlowGameProps) {
   const reactFlowWrapper = useRef<HTMLDivElement>(null)
   const [nodes, setNodes, onNodesChange] = useNodesState([])
   const [edges, setEdges, onEdgesChange] = useEdgesState([])
@@ -188,7 +201,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const { toast } = useToast()
   // True on devices whose primary input is touch. Used to offer tap-to-add,
   // since HTML5 drag-and-drop does not fire on touch screens.
-  const [isTouchDevice, setIsTouchDevice] = useState(false)
+  const [hasCoarsePointer, setIsTouchDevice] = useState(false)
+  const isTouchDevice = hasCoarsePointer || isMobile
     // On phones, start with the palette closed and the demo bar hidden
   useEffect(() => {
     if (isMobile) {
@@ -202,16 +216,29 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false)
   const [showShopPanel, setShowShopPanel] = useState(false)
   const [shopLastUpdated, setShopLastUpdated] = useState<Date>(new Date())
-  const [purchasedTraits, setPurchasedTraits] = useState<
-    Array<{
-      id: string
-      label: string
-      description: string
-      type: string
-      value?: number | string
-      options?: string[]
-    }>
-  >([])
+  // Coins, level and owned items live on the server, tied to this browser, so they survive refreshes and mode switches.
+  const { data: profileData, saveProgress, purchase } = useProfile()
+  const profileHydrated = useRef(false)
+  const ownedItemIds = useMemo(() => (profileData?.items ?? []).map((item) => item.itemId), [profileData])
+  const purchasedTraits = useMemo(() => {
+    const seen = new Set<string>()
+    return ownedItemIds
+      .flatMap((itemId) => traitsForItem(itemId))
+      .filter((trait) => (seen.has(trait.id) ? false : (seen.add(trait.id), true)))
+  }, [ownedItemIds])
+
+  useEffect(() => {
+    if (!profileData || profileHydrated.current) return
+    profileHydrated.current = true
+    setUserCoins(profileData.profile.coins)
+    setUserXp(profileData.profile.xp)
+    setUserLevel(profileData.profile.level)
+  }, [profileData])
+
+  useEffect(() => {
+    if (!profileHydrated.current) return
+    saveProgress({ coins: userCoins, xp: userXp, level: userLevel })
+  }, [userCoins, userXp, userLevel, saveProgress])
 
   const [showAchievementsPanel, setShowAchievementsPanel] = useState(false)
   const [achievements, setAchievements] = useState<string[]>([])
@@ -300,7 +327,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           description: "Professional-grade genetic modeling with scientific accuracy",
           showCoins: false,
           showAchievements: false,
-          showShop: false,
+          showShop: true,
           generateButtonText: "Generate Scientific Model",
           generateButtonIcon: <Microscope className="w-4 h-4 mr-2" />,
         }
@@ -313,7 +340,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           description: "Learn genetics through hands-on experimentation",
           showCoins: false,
           showAchievements: true,
-          showShop: false,
+          showShop: true,
           generateButtonText: "Create Learning Example",
           generateButtonIcon: <GraduationCap className="w-4 h-4 mr-2" />,
         }
@@ -373,7 +400,9 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     // Check if user has completed tutorial for this mode
     const tutorialKey = `genomecraft_tutorial_completed_${mode}`
     const completed = localStorage.getItem(tutorialKey) === 'true'
-    setHasCompletedTutorial(completed)
+    // Phones get the short phone guide instead of the desktop tutorials, so there is nothing to nag about
+    const onPhone = window.matchMedia("(max-width: 767px)").matches
+    setHasCompletedTutorial(completed || onPhone)
     
     // Load educational progress from localStorage
     if (mode === "educational") {
@@ -391,13 +420,15 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     if (mode === "fun" && !completed) {
       // Delay tutorial to let the interface load
       const timer = setTimeout(() => {
+        // Phones get the short phone guide instead of the 10-step desktop tour
+        if (window.matchMedia("(max-width: 767px)").matches) return
         setShowTutorial(true)
       }, 1000)
       return () => clearTimeout(timer)
     }
     
     // Show educational welcome modal on first visit
-    if (mode === "educational" && !completed) {
+    if (mode === "educational" && !completed && !onPhone) {
       const timer = setTimeout(() => {
         setShowEducationalWelcome(true)
       }, 800)
@@ -427,6 +458,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   }
   
   const handleReplayTutorial = () => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      window.dispatchEvent(new Event(MOBILE_TUTORIAL_EVENT))
+      return
+    }
     setShowTutorial(true)
   }
 
@@ -743,10 +778,12 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         const tutorialSkipped = localStorage.getItem('research-tutorial-skipped') === 'true'
         const hasSeenTutorial = tutorialCompleted || interactiveTutorialCompleted || tutorialSkipped
         
-        setHasSeenResearchTutorial(hasSeenTutorial)
+        // Phones use the short phone guide instead of the interactive research tutorial
+        const onPhone = window.matchMedia("(max-width: 767px)").matches
+        setHasSeenResearchTutorial(hasSeenTutorial || onPhone)
         
         // Show tutorial if user hasn't seen it yet
-        if (!hasSeenTutorial) {
+        if (!hasSeenTutorial && !onPhone) {
           // Show welcome overlay instead of direct tutorial
           setTimeout(() => {
             setShowResearchWelcome(true)
@@ -1365,7 +1402,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const handleUseShopItem = useCallback(
     (itemId: string, nodeType: string) => {
       // Get the traits associated with this item
-      const traits = additionalTraits[itemId as keyof typeof additionalTraits]
+      const traits = traitsForItem(itemId)
 
       if (!traits || !traits.length) {
         toast({
@@ -1936,12 +1973,16 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         description,
       })
     } else {
+      // Research and Educational pay a smaller flat reward so coins can be earned in every mode.
+      const modeReward = (mode === "scientist" ? 25 : 15) + nodes.length * 3
+      setUserCoins((prev) => prev + modeReward)
       toast({
         title: mode === "scientist" ? "Scientific Model Generated!" : "Learning Example Created!",
-        description:
+        description: `${
           mode === "scientist"
-            ? "Your genetic model has been generated with scientific accuracy"
-            : "Your educational example is ready for analysis",
+            ? "Your genetic model has been generated with scientific accuracy."
+            : "Your educational example is ready for analysis."
+        } You earned ${modeReward} coins.`,
       })
     }
 
@@ -2020,30 +2061,22 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     }
   }
 
-  const handlePurchase = (cost: number, itemId: string) => {
-    setUserCoins((prev) => prev - cost)
-
-    // Add the purchased traits to the purchasedTraits state
-    const traits = additionalTraits[itemId as keyof typeof additionalTraits]
-    if (traits && traits.length > 0) {
-      // Determine the node type based on the item ID
-      let nodeType = "geneticNode"
-      if (itemId === "rare-environments") nodeType = "environmentNode"
-      if (itemId === "advanced-psychology") nodeType = "psychologicalNode"
-
-      // Add each trait with its type
-      const newTraits = traits.map((trait) => ({
-        ...trait,
-        type: nodeType,
-      }))
-
-      setPurchasedTraits((prev) => [...prev, ...newTraits])
+  // The server checks the price and your balance, so a purchase can't be faked from the browser.
+  const handleBuy = async (itemId: string) => {
+    const result = await purchase(itemId)
+    if (!result.ok) {
+      if (result.coins !== undefined) setUserCoins(result.coins)
+      toast({ title: "Purchase failed", description: result.error, variant: "destructive" })
+      return false
     }
-
-    toast({
-      title: "Purchase Successful",
-      description: "You've unlocked new traits! Find them in the 'Bought Traits' tab.",
-    })
+    setUserCoins(result.coins)
+    if (!result.alreadyOwned) {
+      toast({
+        title: "Purchase Successful",
+        description: "Saved to your profile. You can use it in any mode.",
+      })
+    }
+    return true
   }
 
   // Check if shop needs to be refreshed (once per day)
@@ -2105,19 +2138,22 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       )}
       
       {/* Top menu */}
-      <div className="p-2 sm:p-3 bg-black/40 backdrop-blur-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="topbar-row gap-3 sm:gap-6">
+      <div className="p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:p-3 bg-black/40 sm:backdrop-blur-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+        <div className="topbar-row spread gap-3 sm:gap-6">
           {/* Mode indicator */}
           <div className="flex items-center gap-3">
-            <div
-              className={`w-8 h-8 rounded-full bg-gradient-to-br ${modeConfig.color} flex items-center justify-center text-sm font-bold text-white shadow-sm`}
-              title={mode === "scientist" ? "Research Mode: Scientific-grade genetic modeling" : modeConfig.description}
-            >
-              {modeConfig.icon}
-            </div>
-            <div className="flex flex-col">
+            <ModeSwitcher
+              mode={mode}
+              gradient={modeConfig.color}
+              icon={modeConfig.icon}
+              onSwitch={(next) => {
+                saveProgress({ coins: userCoins, xp: userXp, level: userLevel })
+                onSwitchMode?.(next)
+              }}
+            />
+            <div className="hidden sm:flex flex-col">
               <span className="text-xs text-white/80">{modeConfig.title}</span>
-              <span className="text-xs text-slate-400">
+              <span className="hidden sm:block text-xs text-slate-400">
                 {mode === "scientist" && !hasSeenResearchTutorial 
                   ? "Take the tutorial to get started!" 
                   : modeConfig.subtitle
@@ -2144,13 +2180,13 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                       </div>
                     )}
                   </div>
-                  <div className="w-24 h-1.5 bg-slate-800 rounded-full mt-1 relative">
+                  <div className="w-16 sm:w-24 h-1.5 bg-slate-800 rounded-full mt-1 relative">
                     <div
                       className="h-full bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full transition-all duration-300"
                       style={{ width: `${(userXp / calculateXpNeeded(userLevel)) * 100}%` }}
                     />
                     {multiplier > 1.0 && (
-                      <div className="absolute -top-4 right-0 text-xs text-green-400 font-bold">
+                      <div className="hidden sm:block absolute -top-4 right-0 text-xs text-green-400 font-bold">
                         {multiplier.toFixed(1)}x
                       </div>
                     )}
@@ -2162,21 +2198,21 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               <div className="h-8 w-px bg-purple-500/20 hidden sm:block"></div>
 
               {/* Coins */}
-              <div className="flex items-center gap-1.5" data-tutorial="coins">
-                <Coins className="w-4 h-4 text-yellow-400" />
-                <span className="text-sm font-medium text-white">{userCoins}</span>
-                {multiplier > 1.0 && (
-                  <span className="text-xs text-green-400 ml-1">(+{Math.floor((multiplier - 1) * 100)}%)</span>
-                )}
-              </div>
+              <CoinBalance
+                coins={userCoins}
+                mode={mode}
+                bonusPercent={multiplier > 1.0 ? Math.floor((multiplier - 1) * 100) : 0}
+              />
             </>
           )}
+
+          {!modeConfig.showCoins && <CoinBalance coins={userCoins} mode={mode} />}
         </div>
 
         {/* Action buttons - organized in two rows */}
         <div className="flex flex-col gap-2 min-w-0">
           {/* First row of buttons */}
-          <div className="topbar-row">
+          <div className="topbar-row spread">
             {/* Research Mode Tutorial Button */}
             {mode === "scientist" && (
               <Button
@@ -2187,13 +2223,19 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                     ? "bg-gradient-to-r from-blue-600/70 to-cyan-600/70 border-blue-400/50 hover:from-blue-600/80 hover:to-cyan-600/80 animate-pulse" 
                     : "bg-slate-800/70 border-slate-700 hover:bg-slate-700"
                 }`}
-                onClick={() => setShowInteractiveResearchTutorial(true)}
+                onClick={() => {
+                  if (window.matchMedia("(max-width: 767px)").matches) {
+                    window.dispatchEvent(new Event(MOBILE_TUTORIAL_EVENT))
+                    return
+                  }
+                  setShowInteractiveResearchTutorial(true)
+                }}
                 title={hasSeenResearchTutorial ? "Replay research mode tutorial" : "Start research mode tutorial"}
               >
-                <BookOpen className={`w-4 h-4 mr-2 ${
+                <BookOpen className={`w-4 h-4 mr-0 sm:mr-2 ${
                   !hasSeenResearchTutorial ? "text-white" : "text-blue-400"
                 }`} />
-                <span className={`text-xs ${
+                <span className={`sr-only sm:not-sr-only text-xs ${
                   !hasSeenResearchTutorial ? "text-white font-semibold" : "text-white"
                 }`}>
                   {!hasSeenResearchTutorial ? "Start Tutorial" : "Tutorial"}
@@ -2225,8 +2267,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={handleReplayTutorial}
                 title="Show the how-to-use guide again"
               >
-                <HelpCircle className={`w-4 h-4 mr-2 ${mode === "fun" ? "text-purple-400" : "text-green-400"}`} />
-                <span className="text-xs text-white">Help</span>
+                <HelpCircle className={`w-4 h-4 mr-0 sm:mr-2 ${mode === "fun" ? "text-purple-400" : "text-green-400"}`} />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Help</span>
                 {!hasCompletedTutorial && (
                   <span className="absolute -top-1 -right-1 flex h-3 w-3">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
@@ -2244,8 +2286,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowEducationalPanel(true)}
                 data-tutorial="learning-modules"
               >
-                <BookOpen className="w-4 h-4 text-green-400 mr-2" />
-                <span className="text-xs text-white">Learning Modules</span>
+                <BookOpen className="w-4 h-4 text-green-400 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Learning Modules</span>
               </Button>
             )}
 
@@ -2257,8 +2299,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowAchievementsPanel(true)}
                 data-tutorial="achievements"
               >
-                <Trophy className="w-4 h-4 text-yellow-400 mr-2" />
-                <span className="text-xs text-white">Achievements</span>
+                <Trophy className="w-4 h-4 text-yellow-400 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Achievements</span>
                 {hasUnclaimedRewards && (
                   <span className="absolute -top-1 -right-1 flex h-3 w-3">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
@@ -2276,8 +2318,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowShopPanel(true)}
                 data-tutorial="shop"
               >
-                <Gift className="w-4 h-4 text-pink-400 mr-2" />
-                <span className="text-xs text-white">Shop</span>
+                <Gift className="w-4 h-4 text-pink-400 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Shop</span>
                 <span className="absolute -top-1 -right-1 flex h-3 w-3">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-yellow-500"></span>
@@ -2286,12 +2328,13 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
             )}
 
             {/* Premium Status & Demo Toggle */}
-            <div className="flex items-center gap-2">
+            <div className="contents md:flex md:items-center md:gap-2">
               {mode === "fun" && (
                 <Button
                   variant="outline"
                   size="sm"
-                  className="border-blue-500/30 hover:bg-blue-900/20 px-2"
+                  className="bg-slate-800/70 border-blue-500/30 hover:bg-blue-900/30 text-blue-300 px-2"
+                  aria-label="Toggle demo controls"
                   onClick={() => setShowDemoControls(!showDemoControls)}
                   title={showDemoControls ? "Hide Demo Controls" : "Show Demo Controls"}
                 >
@@ -2302,7 +2345,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               {/* Current Plan Badge - Clickable to show status */}
               <Badge 
                 variant="outline" 
-                className={`border-amber-500/30 text-amber-400 text-xs cursor-pointer hover:opacity-80 ${
+                className={`hidden md:inline-flex border-amber-500/30 text-amber-400 text-xs cursor-pointer hover:opacity-80 ${
                   premiumManager.getPlan() === 'pro' 
                     ? 'bg-gradient-to-r from-amber-600/20 to-yellow-600/20' 
                     : premiumManager.getPlan() === 'premium'
@@ -2329,8 +2372,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 }`}
                 onClick={togglePremium}
               >
-                <CreditCard className="w-4 h-4 mr-2" />
-                <span className="text-xs">
+                <CreditCard className="w-4 h-4 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs">
                   {premiumManager.getPlan() === 'basic' ? 'Upgrade' : 'Manage'}
                 </span>
               </Button>
@@ -2338,15 +2381,15 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           </div>
 
           {/* Second row of buttons */}
-          <div className="topbar-row">
+          <div className="topbar-row desktop-only">
             <Button
               variant="outline"
               size="sm"
               className="border-slate-700 hover:bg-slate-700 px-3 bg-transparent-3 bg-gray-950"
               onClick={() => setShowTemplatePanel(true)}
             >
-              <Zap className="w-4 h-4 text-yellow-400 mr-2" />
-              <span className="text-xs text-white">Templates</span>
+              <Zap className="w-4 h-4 text-yellow-400 mr-0 sm:mr-2" />
+              <span className="sr-only sm:not-sr-only text-xs text-white">Templates</span>
             </Button>
 
             <Button
@@ -2355,8 +2398,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               className="border-slate-700 hover:bg-slate-700 px-3 bg-black text-white"
               onClick={addOutcomeNodes}
             >
-              <Lightbulb className="w-4 h-4 text-amber-400 mr-2" />
-              <span className="text-xs">Add Outcomes</span>
+              <Lightbulb className="w-4 h-4 text-amber-400 mr-0 sm:mr-2" />
+              <span className="sr-only sm:not-sr-only text-xs">Add Outcomes</span>
             </Button>
 
             {/* Generate Life button with mode-specific styling */}
@@ -2382,22 +2425,51 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           <div className="absolute inset-0 z-20 bg-black/50" onClick={() => setSidebarCollapsed(true)} />
         )}
 
-        {/* Floating opener when the drawer is closed (mobile only) */}
+        {/* Bottom dock when the drawer is closed (mobile only): the main actions live here, within thumb reach */}
         {isMobile && sidebarCollapsed && (
-          <Button
-            onClick={() => setSidebarCollapsed(false)}
-            className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-full px-5 shadow-xl bg-gradient-to-r ${modeConfig.color}`}
-          >
-            <Dna className="w-4 h-4 mr-2" />
-            Add traits
-          </Button>
+          <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/80 via-black/50 to-transparent">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Templates"
+              className="h-11 w-11 shrink-0 rounded-full border-slate-700 bg-slate-900/90"
+              onClick={() => setShowTemplatePanel(true)}
+            >
+              <Zap className="w-5 h-5 text-yellow-400" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Add outcomes"
+              className="h-11 w-11 shrink-0 rounded-full border-slate-700 bg-slate-900/90"
+              onClick={addOutcomeNodes}
+            >
+              <Lightbulb className="w-5 h-5 text-amber-400" />
+            </Button>
+            <Button
+              onClick={() => setSidebarCollapsed(false)}
+              className={`h-11 flex-1 rounded-full shadow-xl bg-gradient-to-r ${modeConfig.color}`}
+            >
+              <Dna className="w-4 h-4 mr-2" />
+              Add traits
+            </Button>
+            <Button
+              size="icon"
+              aria-label={modeConfig.generateButtonText}
+              data-tutorial="generate-button"
+              className={`h-11 w-11 shrink-0 rounded-full shadow-xl bg-gradient-to-r ${modeConfig.color}`}
+              onClick={() => generateLifeSummary()}
+            >
+  {modeConfig.generateButtonIcon}
+  </Button>
+  </div>
         )}
 
-        {/* Left sidebar */}
+  {/* Left sidebar */}
         <div
           className={`${
             sidebarCollapsed ? "hidden md:flex md:w-12" : "flex w-[85vw] max-w-sm md:max-w-none md:w-72"
-          } absolute md:relative inset-y-0 left-0 bg-black/85 md:bg-black/60 backdrop-blur-md border-r border-purple-500/20 flex-col transition-all duration-300 shadow-xl z-30 md:z-10 h-full overflow-hidden`}
+          } absolute md:relative inset-y-0 left-0 bg-slate-950 md:bg-black/60 md:backdrop-blur-md border-r border-purple-500/20 flex-col transition-all duration-300 shadow-xl z-30 md:z-10 h-full overflow-hidden`}
           data-tutorial="sidebar"
         >
           {sidebarCollapsed ? (
@@ -2812,12 +2884,12 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         </div>
 
         {/* React Flow Canvas */}
-        <div className="flex-1 bg-black/40 backdrop-blur-sm relative" data-tutorial="canvas">
+        <div className="flex-1 bg-black/40 relative" data-tutorial="canvas">
           {/* First-run guidance. Shown only while the canvas is empty and
               pointer-events are disabled so it never blocks the canvas. */}
           {nodes.length === 0 && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pointer-events-none">
-              <div className="max-w-sm w-full rounded-xl border border-purple-500/30 bg-slate-900/85 backdrop-blur-sm p-5 shadow-xl">
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-4 pb-48 md:pb-4 pointer-events-none">
+              <div className="max-w-sm w-full rounded-xl border border-purple-500/30 bg-slate-900/85 backdrop-blur-sm p-4 md:p-5 shadow-xl">
                 <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-400" />
                   Start here
@@ -2974,11 +3046,13 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         />
       )}
 
-      {/* Shop Panel - only show in fun mode */}
+      {/* Shop Panel - every mode has a shop, and owned items work in all modes */}
       {showShopPanel && modeConfig.showShop && (
         <ShopPanel
           coins={userCoins}
-          onPurchase={handlePurchase}
+          mode={mode}
+          ownedItemIds={ownedItemIds}
+          onBuy={handleBuy}
           onClose={() => setShowShopPanel(false)}
           refreshTime={`Refreshes in ${shopRefreshTime}`}
           onUseItem={handleUseShopItem}
@@ -3033,7 +3107,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       )}
 
       {/* Research Mode Welcome Overlay */}
-      {mode === "scientist" && showResearchWelcome && (
+      {mode === "scientist" && showResearchWelcome && !isMobile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="relative w-full max-w-md bg-gradient-to-br from-slate-900 via-blue-900/20 to-slate-900 rounded-2xl border border-blue-500/30 shadow-2xl shadow-blue-500/20 p-6">
             <div className="text-center">
