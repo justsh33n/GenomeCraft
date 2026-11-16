@@ -2109,7 +2109,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       
       {/* Top menu */}
       <div className="p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:p-3 bg-black/40 sm:backdrop-blur-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
-        <div className="topbar-row gap-3 sm:gap-6">
+        <div className="topbar-row spread gap-3 sm:gap-6">
           {/* Mode indicator */}
           <div className="flex items-center gap-3">
             <div
@@ -2118,7 +2118,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
             >
               {modeConfig.icon}
             </div>
-            <div className="flex flex-col">
+            <div className="hidden sm:flex flex-col">
               <span className="text-xs text-white/80">{modeConfig.title}</span>
               <span className="hidden sm:block text-xs text-slate-400">
                 {mode === "scientist" && !hasSeenResearchTutorial 
@@ -2153,7 +2153,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                       style={{ width: `${(userXp / calculateXpNeeded(userLevel)) * 100}%` }}
                     />
                     {multiplier > 1.0 && (
-                      <div className="absolute -top-4 right-0 text-xs text-green-400 font-bold">
+                      <div className="hidden sm:block absolute -top-4 right-0 text-xs text-green-400 font-bold">
                         {multiplier.toFixed(1)}x
                       </div>
                     )}
@@ -2169,7 +2169,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 <Coins className="w-4 h-4 text-yellow-400" />
                 <span className="text-sm font-medium text-white">{userCoins}</span>
                 {multiplier > 1.0 && (
-                  <span className="text-xs text-green-400 ml-1">(+{Math.floor((multiplier - 1) * 100)}%)</span>
+                  <span className="hidden sm:inline text-xs text-green-400 ml-1">(+{Math.floor((multiplier - 1) * 100)}%)</span>
                 )}
               </div>
             </>
@@ -2179,7 +2179,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         {/* Action buttons - organized in two rows */}
         <div className="flex flex-col gap-2 min-w-0">
           {/* First row of buttons */}
-          <div className="topbar-row">
+          <div className="topbar-row spread">
             {/* Research Mode Tutorial Button */}
             {mode === "scientist" && (
               <Button
@@ -2289,7 +2289,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
             )}
 
             {/* Premium Status & Demo Toggle */}
-            <div className="flex items-center gap-2">
+            <div className="contents md:flex md:items-center md:gap-2">
               {mode === "fun" && (
                 <Button
                   variant="outline"
@@ -2306,7 +2306,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               {/* Current Plan Badge - Clickable to show status */}
               <Badge 
                 variant="outline" 
-                className={`border-amber-500/30 text-amber-400 text-xs cursor-pointer hover:opacity-80 ${
+                className={`hidden md:inline-flex border-amber-500/30 text-amber-400 text-xs cursor-pointer hover:opacity-80 ${
                   premiumManager.getPlan() === 'pro' 
                     ? 'bg-gradient-to-r from-amber-600/20 to-yellow-600/20' 
                     : premiumManager.getPlan() === 'premium'
@@ -2342,7 +2342,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           </div>
 
           {/* Second row of buttons */}
-          <div className="topbar-row">
+          <div className="topbar-row desktop-only">
             <Button
               variant="outline"
               size="sm"
@@ -2386,18 +2386,47 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
           <div className="absolute inset-0 z-20 bg-black/50" onClick={() => setSidebarCollapsed(true)} />
         )}
 
-        {/* Floating opener when the drawer is closed (mobile only) */}
+        {/* Bottom dock when the drawer is closed (mobile only): the main actions live here, within thumb reach */}
         {isMobile && sidebarCollapsed && (
-          <Button
-            onClick={() => setSidebarCollapsed(false)}
-            className={`absolute bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-full px-5 shadow-xl bg-gradient-to-r ${modeConfig.color}`}
-          >
-            <Dna className="w-4 h-4 mr-2" />
-            Add traits
-          </Button>
+          <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-black/80 via-black/50 to-transparent">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Templates"
+              className="h-11 w-11 shrink-0 rounded-full border-slate-700 bg-slate-900/90"
+              onClick={() => setShowTemplatePanel(true)}
+            >
+              <Zap className="w-5 h-5 text-yellow-400" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Add outcomes"
+              className="h-11 w-11 shrink-0 rounded-full border-slate-700 bg-slate-900/90"
+              onClick={addOutcomeNodes}
+            >
+              <Lightbulb className="w-5 h-5 text-amber-400" />
+            </Button>
+            <Button
+              onClick={() => setSidebarCollapsed(false)}
+              className={`h-11 flex-1 rounded-full shadow-xl bg-gradient-to-r ${modeConfig.color}`}
+            >
+              <Dna className="w-4 h-4 mr-2" />
+              Add traits
+            </Button>
+            <Button
+              size="icon"
+              aria-label={modeConfig.generateButtonText}
+              data-tutorial="generate-button"
+              className={`h-11 w-11 shrink-0 rounded-full shadow-xl bg-gradient-to-r ${modeConfig.color}`}
+              onClick={() => generateLifeSummary()}
+            >
+  {modeConfig.generateButtonIcon}
+  </Button>
+  </div>
         )}
 
-        {/* Left sidebar */}
+  {/* Left sidebar */}
         <div
           className={`${
             sidebarCollapsed ? "hidden md:flex md:w-12" : "flex w-[85vw] max-w-sm md:max-w-none md:w-72"

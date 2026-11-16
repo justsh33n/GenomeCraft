@@ -201,8 +201,8 @@ html[data-device="mobile"] .fixed.inset-0.items-center.justify-center:not(.point
   .react-flow__controls {
     transform: scale(1.3);
     transform-origin: bottom left;
-    margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
-    margin-left: 12px;
+    margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px) !important;
+    margin-left: 12px !important;
   }
 
   /* Hide the minimap on small screens, it eats canvas space */
@@ -299,7 +299,6 @@ html[data-device="mobile"] .fixed.inset-0.items-center.justify-center:not(.point
 
 /* Target any scrollable container */
 .scrollable {
-  height: 300px; /* adjust to your needs */
   overflow-y: auto;
   scrollbar-width: thin; /* Firefox */
 }
@@ -348,7 +347,18 @@ html[data-device="mobile"] .fixed.inset-0.items-center.justify-center:not(.point
 /* Phones: comfortable tap targets for the icon-only toolbar */
 @media (max-width: 767px) {
   .topbar-row button {
-    min-height: 2.75rem;
-    min-width: 2.75rem;
+    min-height: 2.5rem;
+    min-width: 2.5rem;
+  }
+
+  /* Actions that live in the bottom dock on phones */
+  .topbar-row.desktop-only {
+    display: none;
+  }
+
+  /* Spread icons evenly across the full width instead of bunching on the left */
+  .topbar-row.spread {
+    justify-content: space-between;
+    overflow: visible;
   }
 }
