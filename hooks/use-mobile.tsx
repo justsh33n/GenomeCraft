@@ -1,22 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useDevice } from "@/hooks/use-device"
 
+/** True on phone-sized screens (under 768px). */
 export function useMobile() {
-  const [isMobile, setIsMobile] = useState(false)
-
-  useEffect(() => {
-    const checkDevice = () => {
-      setIsMobile(window.innerWidth < 768)
-    }
-
-    checkDevice()
-    window.addEventListener("resize", checkDevice)
-
-    return () => {
-      window.removeEventListener("resize", checkDevice)
-    }
-  }, [])
-
-  return isMobile
+  return useDevice().device === "mobile"
 }

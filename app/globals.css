@@ -79,9 +79,83 @@
 html,
 body {
   height: 100%;
+  /* Dark everywhere so no white edge can ever show around the app */
+  background-color: #0f172a;
   overscroll-behavior: none;          /* no pull-to-refresh / rubber-banding over the game */
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Remove the 300ms tap delay and double-tap zoom on controls */
+button,
+a,
+[role="button"],
+input,
+select,
+textarea,
+label {
+  touch-action: manipulation;
+}
+
+/* Phones: scale the whole UI down so there is more room for the canvas.
+   Everything is rem based, so this "zooms out" text, buttons and spacing evenly. */
+@media (max-width: 767px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+/* Smooth, contained scrolling inside any scrollable panel */
+.overflow-y-auto,
+.overflow-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* ---------- Touch device performance ----------
+   Live blur filters and infinite animations are the main cause of lag on phones
+   and tablets. data-device is set by components/device-sync.tsx. */
+html:not([data-device="desktop"]) [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html:not([data-device="desktop"]) .blur-3xl,
+html:not([data-device="desktop"]) .blur-2xl,
+html:not([data-device="desktop"]) .blur-xl,
+html:not([data-device="desktop"]) .blur-md,
+html:not([data-device="desktop"]) .animate-ping {
+  display: none !important;
+}
+
+html:not([data-device="desktop"]) .react-flow__connectionline,
+html:not([data-device="desktop"]) .react-flow__edge:hover .react-flow__edge-path {
+  filter: none !important;
+}
+
+/* Full-screen panels on phones: no gap or rounded frame around them */
+html[data-device="mobile"] .fixed.inset-0.items-center.justify-center:not(.pointer-events-none) {
+  align-items: stretch;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px) !important;
+}
+
+html[data-device="mobile"] .fixed.inset-0.items-center.justify-center:not(.pointer-events-none) > * {
+  width: 100% !important;
+  max-width: none !important;
+  max-height: 100% !important;
+  border-radius: 0 !important;
+  border-width: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .app-shell {
@@ -155,8 +229,10 @@ body {
 }
 
 /* Improve node dragging */
+/* No transform transition: it makes nodes trail behind the finger while dragging */
 .react-flow__node {
-  transition: transform 0.1s ease, box-shadow 0.2s ease;
+  transition: box-shadow 0.2s ease;
+  will-change: transform;
 }
 
 .react-flow__node.dragging {
@@ -267,4 +343,12 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 .topbar-row::-webkit-scrollbar { display: none; }
-.topbar-row > * { flex-shrink: 0; }
+ .topbar-row > * { flex-shrink: 0; }
+
+/* Phones: comfortable tap targets for the icon-only toolbar */
+@media (max-width: 767px) {
+  .topbar-row button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}

@@ -188,7 +188,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
   const { toast } = useToast()
   // True on devices whose primary input is touch. Used to offer tap-to-add,
   // since HTML5 drag-and-drop does not fire on touch screens.
-  const [isTouchDevice, setIsTouchDevice] = useState(false)
+  const [hasCoarsePointer, setIsTouchDevice] = useState(false)
+  const isTouchDevice = hasCoarsePointer || isMobile
     // On phones, start with the palette closed and the demo bar hidden
   useEffect(() => {
     if (isMobile) {
@@ -391,6 +392,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
     if (mode === "fun" && !completed) {
       // Delay tutorial to let the interface load
       const timer = setTimeout(() => {
+        // Phones get the short phone guide instead of the 10-step desktop tour
+        if (window.matchMedia("(max-width: 767px)").matches) return
         setShowTutorial(true)
       }, 1000)
       return () => clearTimeout(timer)
@@ -2105,7 +2108,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
       )}
       
       {/* Top menu */}
-      <div className="p-2 sm:p-3 bg-black/40 backdrop-blur-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+      <div className="p-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:p-3 bg-black/40 sm:backdrop-blur-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
         <div className="topbar-row gap-3 sm:gap-6">
           {/* Mode indicator */}
           <div className="flex items-center gap-3">
@@ -2117,7 +2120,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
             </div>
             <div className="flex flex-col">
               <span className="text-xs text-white/80">{modeConfig.title}</span>
-              <span className="text-xs text-slate-400">
+              <span className="hidden sm:block text-xs text-slate-400">
                 {mode === "scientist" && !hasSeenResearchTutorial 
                   ? "Take the tutorial to get started!" 
                   : modeConfig.subtitle
@@ -2144,7 +2147,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                       </div>
                     )}
                   </div>
-                  <div className="w-24 h-1.5 bg-slate-800 rounded-full mt-1 relative">
+                  <div className="w-16 sm:w-24 h-1.5 bg-slate-800 rounded-full mt-1 relative">
                     <div
                       className="h-full bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-full transition-all duration-300"
                       style={{ width: `${(userXp / calculateXpNeeded(userLevel)) * 100}%` }}
@@ -2190,10 +2193,10 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowInteractiveResearchTutorial(true)}
                 title={hasSeenResearchTutorial ? "Replay research mode tutorial" : "Start research mode tutorial"}
               >
-                <BookOpen className={`w-4 h-4 mr-2 ${
+                <BookOpen className={`w-4 h-4 mr-0 sm:mr-2 ${
                   !hasSeenResearchTutorial ? "text-white" : "text-blue-400"
                 }`} />
-                <span className={`text-xs ${
+                <span className={`sr-only sm:not-sr-only text-xs ${
                   !hasSeenResearchTutorial ? "text-white font-semibold" : "text-white"
                 }`}>
                   {!hasSeenResearchTutorial ? "Start Tutorial" : "Tutorial"}
@@ -2225,8 +2228,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={handleReplayTutorial}
                 title="Show the how-to-use guide again"
               >
-                <HelpCircle className={`w-4 h-4 mr-2 ${mode === "fun" ? "text-purple-400" : "text-green-400"}`} />
-                <span className="text-xs text-white">Help</span>
+                <HelpCircle className={`w-4 h-4 mr-0 sm:mr-2 ${mode === "fun" ? "text-purple-400" : "text-green-400"}`} />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Help</span>
                 {!hasCompletedTutorial && (
                   <span className="absolute -top-1 -right-1 flex h-3 w-3">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-purple-400 opacity-75"></span>
@@ -2244,8 +2247,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowEducationalPanel(true)}
                 data-tutorial="learning-modules"
               >
-                <BookOpen className="w-4 h-4 text-green-400 mr-2" />
-                <span className="text-xs text-white">Learning Modules</span>
+                <BookOpen className="w-4 h-4 text-green-400 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Learning Modules</span>
               </Button>
             )}
 
@@ -2257,8 +2260,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowAchievementsPanel(true)}
                 data-tutorial="achievements"
               >
-                <Trophy className="w-4 h-4 text-yellow-400 mr-2" />
-                <span className="text-xs text-white">Achievements</span>
+                <Trophy className="w-4 h-4 text-yellow-400 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Achievements</span>
                 {hasUnclaimedRewards && (
                   <span className="absolute -top-1 -right-1 flex h-3 w-3">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
@@ -2276,8 +2279,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 onClick={() => setShowShopPanel(true)}
                 data-tutorial="shop"
               >
-                <Gift className="w-4 h-4 text-pink-400 mr-2" />
-                <span className="text-xs text-white">Shop</span>
+                <Gift className="w-4 h-4 text-pink-400 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs text-white">Shop</span>
                 <span className="absolute -top-1 -right-1 flex h-3 w-3">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-yellow-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-3 w-3 bg-yellow-500"></span>
@@ -2291,7 +2294,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="border-blue-500/30 hover:bg-blue-900/20 px-2"
+                  className="bg-slate-800/70 border-blue-500/30 hover:bg-blue-900/30 text-blue-300 px-2"
+                  aria-label="Toggle demo controls"
                   onClick={() => setShowDemoControls(!showDemoControls)}
                   title={showDemoControls ? "Hide Demo Controls" : "Show Demo Controls"}
                 >
@@ -2329,8 +2333,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
                 }`}
                 onClick={togglePremium}
               >
-                <CreditCard className="w-4 h-4 mr-2" />
-                <span className="text-xs">
+                <CreditCard className="w-4 h-4 mr-0 sm:mr-2" />
+                <span className="sr-only sm:not-sr-only text-xs">
                   {premiumManager.getPlan() === 'basic' ? 'Upgrade' : 'Manage'}
                 </span>
               </Button>
@@ -2345,8 +2349,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               className="border-slate-700 hover:bg-slate-700 px-3 bg-transparent-3 bg-gray-950"
               onClick={() => setShowTemplatePanel(true)}
             >
-              <Zap className="w-4 h-4 text-yellow-400 mr-2" />
-              <span className="text-xs text-white">Templates</span>
+              <Zap className="w-4 h-4 text-yellow-400 mr-0 sm:mr-2" />
+              <span className="sr-only sm:not-sr-only text-xs text-white">Templates</span>
             </Button>
 
             <Button
@@ -2355,8 +2359,8 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
               className="border-slate-700 hover:bg-slate-700 px-3 bg-black text-white"
               onClick={addOutcomeNodes}
             >
-              <Lightbulb className="w-4 h-4 text-amber-400 mr-2" />
-              <span className="text-xs">Add Outcomes</span>
+              <Lightbulb className="w-4 h-4 text-amber-400 mr-0 sm:mr-2" />
+              <span className="sr-only sm:not-sr-only text-xs">Add Outcomes</span>
             </Button>
 
             {/* Generate Life button with mode-specific styling */}
@@ -2397,7 +2401,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         <div
           className={`${
             sidebarCollapsed ? "hidden md:flex md:w-12" : "flex w-[85vw] max-w-sm md:max-w-none md:w-72"
-          } absolute md:relative inset-y-0 left-0 bg-black/85 md:bg-black/60 backdrop-blur-md border-r border-purple-500/20 flex-col transition-all duration-300 shadow-xl z-30 md:z-10 h-full overflow-hidden`}
+          } absolute md:relative inset-y-0 left-0 bg-slate-950 md:bg-black/60 md:backdrop-blur-md border-r border-purple-500/20 flex-col transition-all duration-300 shadow-xl z-30 md:z-10 h-full overflow-hidden`}
           data-tutorial="sidebar"
         >
           {sidebarCollapsed ? (
@@ -2812,7 +2816,7 @@ export default function ReactFlowGame({ mode }: ReactFlowGameProps) {
         </div>
 
         {/* React Flow Canvas */}
-        <div className="flex-1 bg-black/40 backdrop-blur-sm relative" data-tutorial="canvas">
+        <div className="flex-1 bg-black/40 relative" data-tutorial="canvas">
           {/* First-run guidance. Shown only while the canvas is empty and
               pointer-events are disabled so it never blocks the canvas. */}
           {nodes.length === 0 && (

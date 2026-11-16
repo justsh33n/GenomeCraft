@@ -284,13 +284,14 @@ export default function TutorialModal({ isOpen, onClose, onComplete, mode }: Tut
           )}
 
           {/* Tutorial Modal */}
+          <div className="pointer-events-none fixed inset-0 z-[101] flex items-center justify-center p-3 sm:p-4">
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[101] w-full max-w-md mx-4"
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="pointer-events-auto w-full max-w-md max-h-full overflow-y-auto overscroll-contain rounded-2xl"
           >
-            <div className="bg-gradient-to-br from-slate-900 via-purple-900/50 to-slate-900 border border-purple-500/30 rounded-2xl p-6 shadow-2xl">
+            <div className="bg-gradient-to-br from-slate-900 via-purple-900/50 to-slate-900 border border-purple-500/30 rounded-2xl p-4 sm:p-6 shadow-2xl">
               {/* Header */}
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
@@ -389,6 +390,7 @@ export default function TutorialModal({ isOpen, onClose, onComplete, mode }: Tut
               </div>
             </div>
           </motion.div>
+          </div>
         </>
       )}
     </AnimatePresence>

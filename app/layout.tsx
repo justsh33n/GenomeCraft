@@ -2,11 +2,12 @@ import type { Metadata, Viewport } from 'next'
 import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import { Analytics } from '@vercel/analytics/next'
+import DeviceSync from '@/components/device-sync'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
+  title: 'GenomeCraft',
+  description: 'Design unique individuals by combining genetic, environmental and psychological traits.',
   generator: 'v0.app',
 }
 
@@ -15,6 +16,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: '#0f172a',
+  colorScheme: 'dark',
 }
 
 export default function RootLayout({
@@ -34,6 +36,7 @@ html {
         `}</style>
       </head>
       <body>
+        <DeviceSync />
         {children}
         <Analytics />
       </body>
